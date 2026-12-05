@@ -325,3 +325,40 @@ PocketVPS AI is an open-source project exploring how to turn phones and ordinary
 - Agent orchestration: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/AGENT_ORCHESTRATION.md
 - Benchmark protocol: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/BENCHMARK_PROTOCOL.md
 - RG406V profile: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/RG406V_PROFILE.md
+
+
+---
+
+## Appendix A — Working research implementations and integration evidence
+
+This project is grounded in public, runnable implementations rather than relying only on conceptual proposals. The full evidence matrix, limitations and validation plan are maintained in [REAL_WORLD_RESEARCH.md](REAL_WORLD_RESEARCH.md).
+
+### Existing systems PocketVPS intends to integrate and evaluate
+
+| System | What its maintainers document | Planned role in PocketVPS |
+|---|---|---|
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | GGUF quantization, importance-matrix calibration, target bits-per-weight, KV-cache types, CPU/GPU placement and MoE cache controls | Reference inference runtime and baseline quantization pipeline |
+| [Microsoft BitNet](https://github.com/microsoft/BitNet) | BitNet b1.58 ternary model inference with supported x86/ARM CPU kernels, including ARM NEON | Separate low-bit model family to benchmark on ARM; not a generic quantizer for arbitrary models |
+| [ExecuTorch](https://github.com/pytorch/executorch) | LLM export to .pte, Android Java/Kotlin runner, quantization and KV-cache options | Candidate Android-native runtime |
+| [MLC LLM](https://github.com/mlc-ai/mlc-llm) | Model compilation and Android OpenCL paths for supported Adreno/Mali GPUs | Candidate Android GPU backend after target compatibility checks |
+| [MIT AWQ / TinyChat](https://github.com/mit-han-lab/llm-awq) | Activation-aware INT3/INT4 quantization and W4A16 edge-GPU inference, including Jetson Orin benchmarks | Research reference for low-bit GPU kernels; not a claim of identical phone performance |
+
+### Important engineering distinction
+
+BitNet b1.58 is a model family trained for ternary weights. Its approximately 1.585-bit representation is not a lossless post-training conversion that can be applied to any existing frontier model. Similarly, AWQ/TinyChat's Jetson GPU speedups cannot be assumed on an ARM handheld. Each runtime and model must pass a device-specific compatibility and quality test.
+
+### Concrete implementation path
+
+1. Establish a llama.cpp ARM64 CPU baseline on the target Android device.
+2. Compare Q8/Q6/Q5/Q4 GGUF candidates with and without an importance matrix.
+3. Compare FP16, Q8 and Q4 KV-cache settings at multiple context lengths.
+4. Test a supported BitNet b1.58 model and ARM kernel separately.
+5. Test ExecuTorch's Android runner for a documented model family.
+6. Test MLC only when the target GPU and OpenCL driver match its supported path.
+7. Benchmark quality, memory, latency, energy and sustained thermal behavior using the same held-out evaluation.
+8. Integrate the best validated runtime behind PocketVPS's local gateway and bounded agent supervisor.
+
+### Current evidence boundary
+
+PocketVPS already contains the reference planner, manifest-level tensor coverage audit, GGUF wrapper and Rust gateway prototype. The external projects above provide working components and published results; they are not PocketVPS implementations. A real-model conversion, end-to-end Android deployment and RG406V benchmark remain future validation milestones.
+
