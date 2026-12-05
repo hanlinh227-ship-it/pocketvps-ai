@@ -108,7 +108,7 @@ The RG406V path requires:
 6. Strict RAM reserve for Android and the persistent service.
 7. Quality checks against the original Qwen4 reference.
 
-The fact that only about 3B main parameters are active per token does not make the full 35B + PLE + MTP storage disappear.
+The fact that only about 3–3.8B main parameters are active per token does not make the full 35B + PLE + MTP storage disappear.
 
 ## 5. Multimodal scope
 
