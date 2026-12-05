@@ -31,7 +31,7 @@ The ggml-org Qwen4-35B-A3B GGUF model card publishes the following sizes:
 | Q6_K | 51.0 GB | 29.2 GB |
 | Q4_K_M | 36.0 GB | 21.9 GB |
 
-The standard Q4_K_M reference is still much larger than RG406V RAM. This is the reason PocketVPS is researching block-addressed direct compressed execution rather than conventional whole-model loading.
+The standard Q4_K_M reference is still much larger than RG406V RAM. The model card describes llama.cpp lazy-mode on-demand reads for the PLE tensor: about 14.1 GB in Q4_K_M and about 21.8 GB in Q6_K/Q8_0. Even with that host-memory optimization, the documented Q4_K_M resident requirement remains about 21.9 GB, well beyond RG406V. This is the reason PocketVPS is researching block-addressed direct compressed execution rather than conventional whole-model loading.
 
 The model card reports:
 - Q4_K_M uses an importance matrix;
@@ -41,7 +41,7 @@ The model card reports:
 - reported KL divergence against BF16: Q8_0 0.0359, Q6_K 0.0479, Q4_K_M 0.1252;
 - reported top-token agreement: Q8_0 94.0%, Q6_K 92.9%, Q4_K_M 87.9%.
 
-These are published reference results, not PocketVPS results. KL and top-token agreement are not a complete measure of reasoning quality.
+These are published reference results, not PocketVPS results. KL and top-token agreement are not a complete measure of reasoning quality. The same repository also publishes a BF16 vision mmproj sidecar of about 903 MB and optional MTP sidecars (about 1.29 GB Q4_K_M, 2.02 GB Q8_0 and 3.76 GB BF16); these additional files must be counted if RG406V is expected to preserve vision and speculative decoding.
 
 Source: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
 
