@@ -1,32 +1,40 @@
 # Roadmap
 
-This roadmap separates demonstrated functionality from planned work. A checkbox is marked complete only after code and tests exist in this repository.
+This roadmap separates code that exists from features that have passed end-to-end validation. A checkbox is marked complete only when the corresponding implementation exists; device-validation labels require benchmark evidence.
 
 ## Phase 0 — Project definition
 - [x] Define local-first scope and hardware honesty.
 - [x] Define model provenance and security boundaries.
 - [x] Publish architecture and contribution guidance.
+- [x] Publish mathematical design and compression invariants.
 
 ## Phase 1 — Reproducible model optimization
-- [ ] Device capability report: CPU architecture, RAM, free storage, OS and thermal support.
-- [ ] GGUF quantization wrapper for supported source models.
-- [ ] Verify quantized output exists and has a valid GGUF header.
-- [ ] Capture tool version, arguments, hashes, file sizes and conversion duration.
-- [ ] Compare output quality against the original model on a small, documented evaluation set.
+- [ ] Device capability probe: CPU architecture, RAM, free storage, OS and thermal support.
+- [x] llama.cpp GGUF quantization wrapper with optional importance matrix.
+- [x] Weight and KV-cache memory estimator.
+- [x] Mixed-bit allocation planner driven by measured per-layer distortion.
+- [x] Logical tensor and expert coverage manifest audit.
+- [ ] Generate source and encoded manifests directly from real GGUF files.
+- [ ] Verify decoded tensor values and numerical parity.
+- [ ] Compare output quality against the original model on held-out evaluations.
+- [ ] Validate quantization wrapper on multiple model architectures and low-RAM hardware.
 
 ## Phase 2 — Local inference gateway
-- [ ] Rust HTTP gateway with health endpoint.
-- [ ] OpenAI-compatible model listing and chat-completions forwarding.
-- [ ] Loopback-only default binding.
-- [ ] Optional bearer-token authentication for LAN mode.
-- [ ] Request limits, timeouts, cancellation and graceful shutdown.
+- [x] Rust HTTP gateway with health endpoint.
+- [x] OpenAI-compatible model listing and non-streaming chat-completions forwarding.
+- [x] Loopback-only default binding.
+- [x] Optional bearer-token authentication for LAN mode.
+- [ ] Streaming responses, cancellation and request-level backpressure.
+- [ ] Automated integration tests against a local llama.cpp server.
+- [ ] Graceful shutdown and service supervision.
 
 ## Phase 3 — Mobile runtime
 - [ ] Android ARM64 capability probe.
-- [ ] llama.cpp backend integration.
+- [ ] llama.cpp backend integration on Android.
 - [ ] Foreground service prototype with persistent status notification.
 - [ ] Thermal/battery-aware admission control.
 - [ ] Verify process survival, reconnect and recovery across screen-off and app restart.
+- [ ] Sustained benchmark on the RG406V reference profile.
 
 ## Phase 4 — Agent orchestration
 - [ ] Bounded task queue and concurrency limits.
@@ -42,15 +50,10 @@ This roadmap separates demonstrated functionality from planned work. A checkbox 
 - [ ] Remote access only through secure tunnel / TLS proxy.
 - [ ] Reproducible performance profiles for phone and PC classes.
 
-## Acceptance criteria
+## Release gates
 
-A device profile is considered validated only when tests record:
-- Exact device model, OS build, CPU architecture and available RAM.
-- Model file, licence, quantization and SHA-256.
-- Model load success and peak memory.
-- First-token latency and sustained tokens/s over a defined interval.
-- Temperature and throttling behavior.
-- Battery drain under a documented workload.
-- Output-quality comparison against the unquantized baseline.
-
-No generic claim such as "any phone can run any AI model" is acceptable.
+- EXPERIMENTAL: implementation or validation incomplete.
+- STRUCTURE-VERIFIED: every logical tensor and expert mapping is represented.
+- QUALITY-VALIDATED: held-out quality gates pass.
+- DEVICE-VALIDATED: quality and sustained runtime gates pass on a named device.
+- STABLE: installation, restart, recovery and security checks pass repeatedly.
