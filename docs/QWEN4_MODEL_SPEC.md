@@ -110,7 +110,11 @@ The RG406V path requires:
 
 The fact that only about 3B main parameters are active per token does not make the full 35B + PLE + MTP storage disappear.
 
-## 5. Project tokenizer and generation requirements
+## 5. Multimodal scope
+
+Qwen4-35B-A3B is documented as accepting native text, image and video inputs through its vision-enabled model stack. The current RG406V project evidence is for the text forward path, tokenizer, PLE, GDN, QSA and MoE execution. The vision encoder, multimodal projector and image/video preprocessing path have not yet been integrated or validated on RG406V. They must remain part of the source model inventory if full multimodal preservation is a project goal; they are not to be silently dropped.
+
+## 6. Project tokenizer and generation requirements
 
 - The project has verified the Qwen4 BPE vocabulary size of 248,320.
 - Generation must not impose an artificial response-token cap: n_predict=-1 and reasoning_budget=-1 are the selected operating requirements.
