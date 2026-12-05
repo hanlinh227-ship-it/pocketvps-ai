@@ -1,0 +1,96 @@
+{
+  "version": "V38",
+  "name": "Constant-capacity continual learning",
+  "parent": "V37",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_total_bytes": 1000000000,
+  "tile_budget_bytes": 900000000,
+  "global_overhead_budget_bytes": 100000000,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "archive_allocation_proposal": {
+    "weight_tiles": 900000000,
+    "other_required": 99000000,
+    "update_arena": 1000000,
+    "actual_model_budget_verified": false
+  },
+  "training": {
+    "base_immutable": true,
+    "changed_revision_not_original_bitwise_equal": true,
+    "rank_max": 4,
+    "dimension_max": 512,
+    "batch_max": 512,
+    "accepted_examples_max": 1000000,
+    "basis": "frozen_int8",
+    "adaptation_modes": [
+      4,
+      8,
+      16
+    ],
+    "preferred_moment_storage": "FP32_if_valid",
+    "ridge": 1e-06,
+    "validation_ratio_max": 0.01,
+    "validation_regression_max": 0.005,
+    "persistent_training_history": false,
+    "arena": "two_preallocated_slots_or_reject",
+    "count_all_persistent_anchors": true,
+    "production_enabled": false
+  },
+  "observations": {
+    "unit_tests_passed": 7,
+    "committed_generations": 20,
+    "training_examples": 1280,
+    "calibration_examples": 128,
+    "validation_examples": 256,
+    "heldout_examples": 512,
+    "fp64_final_state_bytes": 1622,
+    "fp32_final_state_bytes": 1046,
+    "fp32_saving_pct": 35.511713933415535,
+    "compact_moment_bytes": 576,
+    "arena_logical_bytes": 8332,
+    "arena_allocated_bytes": 12288,
+    "mode_counts": {
+      "4": 2,
+      "8": 18
+    },
+    "final_heldout_ratios": [
+      2.825766791124268e-05,
+      2.2279326568703508e-05,
+      2.9591665499697645e-05,
+      1.9201385694031846e-05
+    ],
+    "last_batch_only_ratios": [
+      0.999999995844593,
+      0.9999999976837989,
+      0.999999998519935,
+      6.867096682881596e-13
+    ],
+    "conflict_rejected": true,
+    "base_unchanged": true,
+    "process_peak_rss_kib": 34528,
+    "actual_full_model_budget_verified": false,
+    "full_model_training_verified": false,
+    "target_met": false
+  },
+  "next": "Explore fixed-rank consolidation or basis replacement with bounded state and real activation/held-out task gates; reject incompatible updates instead of growing the archive. Integrate only after full base acceptance."
+}
