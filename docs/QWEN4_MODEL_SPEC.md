@@ -83,7 +83,7 @@ PocketVPS has a small-sequence test where full attention and the grouped QSA pat
 ### Per-layer n-gram embedding (PLE)
 
 - A large table of hashed bigram/trigram embeddings, used at layer 2.
-- Approximately 10,000,000 table entries and approximately 20B parameters.
+- Approximately 10,000,000 table entries and approximately 20.5B parameters.
 - The table is a major storage burden and must be addressed through block indexing, memory mapping and on-demand reads rather than assuming the full table fits in RAM.
 - The 36-token project test resolved 576 PLE addresses and matched the reference lookup for that test.
 
