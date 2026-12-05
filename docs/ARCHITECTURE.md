@@ -1,62 +1,73 @@
-# Architecture
+# Qwen4-35B-A3B / RG406V System Architecture
 
-## Goals
+## Scope
 
-PocketVPS AI aims to provide a device-local inference and agent service with predictable resource use. It is a software orchestration layer, not a way to bypass hardware limits.
+This architecture describes one system: the full Qwen4-35B-A3B model running as a local AI VPS on the Anbernic RG406V. It is not a generic multi-model runtime.
 
-## Runtime layers
+## Data path
 
-### 1. Model store
-Stores model metadata and local model files. Metadata includes model ID, source URL, licence, architecture, context limit, quantization type, checksum, and expected memory requirements. Model binaries are never committed to Git.
+1. **Model source and manifest**
+   - Qwen4-35B-A3B source revision, tokenizer, model configuration and licence.
+   - 1,466 source tensors and 56,823,261,843 logical elements in the recovered project inventory.
+   - Stable tensor IDs, expert IDs, logical shapes and offsets.
 
-### 2. Inference engine
-Initial backend: llama.cpp with GGUF models. The engine is responsible for model loading, token generation, context allocation and low-level CPU/GPU acceleration. The gateway must not claim a model is loaded until the backend reports it.
+2. **LCQPK12 / LCQEX18 compressed storage**
+   - Project-specific packed tensor and expert regions.
+   - Checkpointed block processing and integrity verification.
+   - Exact byte-level codec specification remains to be published from the encoder/decoder source.
 
-### 3. Local gateway
-A Rust service exposes:
-- `GET /health` — gateway status.
-- `GET /v1/models` — models reported by the inference backend.
-- `POST /v1/chat/completions` — forwards compatible requests to the local backend.
+3. **Rust / LCQE execution**
+   - Reads compressed blocks by address.
+   - Decodes or operates on bounded tiles only.
+   - Accumulates matrix operations without expanding the whole model into RAM.
+   - Maintains tensor and expert IDs across paging.
 
-Default binding should be loopback (`127.0.0.1`). LAN binding is an explicit opt-in and must require authentication.
+4. **Qwen4 layer pipeline**
+   - Token embedding and PLE lookup.
+   - Four-branch gated residual.
+   - Three GDN layers plus one QSA layer per repeated block.
+   - MoE routing: top-8 routed experts plus one shared expert.
+   - Repeat for all 40 layers.
+   - Final norm, LM head, logits and generation.
 
-### 4. Agent scheduler
-A bounded task queue manages agent work. Initial scheduling signals:
-- Available RAM and estimated model load.
-- CPU utilization and thermal status.
-- Battery level and charging state on mobile.
-- Request priority, timeout and cancellation.
-- Maximum concurrent generations.
+5. **Memory and device manager**
+   - PLE and expert block paging.
+   - Bounded hot-block/LRU cache.
+   - QSA KV cache and GDN recurrent state.
+   - RAM reserve, storage I/O, thermal and battery admission.
 
-A phone is not a server if the OS suspends its process. Android deployment must use an appropriate foreground-service design and respect Android background-execution rules.
+6. **Local VPS service**
+   - Local authenticated API.
+   - Runit/watchdog process supervision.
+   - Health and model-readiness endpoints.
+   - Task queue and request cancellation.
 
-### 5. Tool sandbox
-Tools are deny-by-default. Each tool needs an explicit capability, input validation, timeout, audit record and cancellation path. No unrestricted shell or filesystem access is permitted by default.
+## Qwen4-specific execution schedule
 
-### 6. Observability
-Record metrics locally: model load time, first-token latency, tokens/s, peak RSS, storage use, temperature, throttling events, battery drain and error rate. Avoid collecting prompts or personal data unless the operator explicitly enables it.
+The official model repeats ten four-layer blocks:
 
-## Data flow
+\[
+10\times[(GDN+MoE)\times3+(QSA+MoE)].
+\]
 
-1. Client submits a request to the local gateway.
-2. Gateway validates request size, authentication and model availability.
-3. Scheduler checks resource budget and admission policy.
-4. Inference backend generates a response.
-5. Gateway returns the response and updates aggregate metrics.
+For each token:
+1. resolve token IDs using the verified Qwen4 tokenizer;
+2. resolve required PLE n-gram addresses;
+3. execute the layer's attention/recurrent operation;
+4. compute router scores;
+5. page selected expert blocks plus the shared expert;
+6. run the expert projections using compressed blocks;
+7. apply the gated residual update;
+8. continue to the next layer.
 
-## Reliability and recovery
+All 256 expert identities and the complete PLE source table remain represented even though only selected regions are resident at a given time.
 
-- Health checks distinguish gateway availability from model readiness.
-- Model loading is serialized unless memory headroom supports parallel models.
-- Requests have bounded timeouts and cancellation.
-- A crash must not corrupt model files or metadata.
-- Remote access is not enabled by default.
-- GitHub is for source and release artifacts, not a runtime dependency.
+## Current implementation boundary
 
-## Security boundaries
+The latest recovered project state is 26.59% compressed coverage and 18/40 forward layers. Layer-0 prefill succeeded in a 36-token test. The final norm, LM head, full logits path and end-to-end generation are not yet complete.
 
-- Never commit API keys, tokens, personal data, device identifiers, logs or model weights.
-- Bind to loopback by default.
-- For LAN access, use authentication and firewall restrictions.
-- For internet access, require a secure tunnel or reverse proxy with TLS and strong authentication; never expose an unauthenticated inference endpoint.
-- Keep trading integrations read-only and outside the initial agent tool permissions.
+See:
+- PROJECT_STATE_2026-12-05.md
+- LCQE_EXECUTION_ENGINE.md
+- LCQPK12_LCQEX18_STATUS.md
+- RG406V_PROFILE.md
