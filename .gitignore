@@ -22,7 +22,6 @@ data/
 cache/
 calibration*.txt
 private-calibration/
-private-data/
 *.sqlite
 *.db
 
@@ -30,9 +29,6 @@ private-data/
 /target/
 /gateway/target/
 /dist/
-/runs/
-/checkpoints/
-/adapters/
 build/
 .gradle/
 .idea/
