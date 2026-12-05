@@ -6,7 +6,7 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::{env, net::SocketAddr};
 
 #[derive(Clone)]
@@ -66,7 +66,7 @@ async fn chat(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(payload): Json<ChatRequest>,
-) -> Result<impl IntoResponse, (StatusCode, String)> {
+) -> Result<axum::response::Response, (StatusCode, String)> {
     authorize(&state, &headers)?;
     let _model = payload.model;
     let _request = payload.rest;
