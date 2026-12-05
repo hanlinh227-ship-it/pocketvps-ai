@@ -1,5 +1,8 @@
 # Model weights and local model artifacts
 *.gguf
+*.imatrix
+*.imatrix.gguf
+*.report.json
 *.ggml
 *.safetensors
 *.bin
@@ -16,6 +19,8 @@ weights/
 logs/
 data/
 cache/
+calibration*.txt
+private-calibration/
 *.sqlite
 *.db
 
