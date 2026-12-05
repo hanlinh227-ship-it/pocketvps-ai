@@ -119,3 +119,7 @@ Start with the [Qwen4-35B-A3B technical brief](docs/GROK_FOR_BUILDERS_PITCH.md),
 - llama.cpp Android build: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
 - llama.cpp quantization: https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
 - llama.cpp importance matrix: https://github.com/ggml-org/llama.cpp/tree/master/tools/imatrix
+
+## Focused research record for xAI
+
+[Qwen4 ultra-low-bit research and execution record](docs/QWEN4_ULTRA_LOW_BIT_RESEARCH.md) consolidates the LCQE V19–V22 history, LCQPK12/LCQEX18 evidence, actual-rate optimization, full-model quality gates and RG406V execution design. This is the active Qwen4-only research track; earlier generic student-model examples are not the target.
