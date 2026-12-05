@@ -1,72 +1,41 @@
-# Research and Implementation References
+# References — Qwen4-35B-A3B on RG406V
 
-The project distinguishes established published methods from its own proposed integration and engineering work.
+This repository is focused on one target: Qwen4-35B-A3B running on Anbernic RG406V.
 
-## Published methods
+## Official model and architecture
 
-1. **AWQ — Activation-aware Weight Quantization for LLM Compression and Acceleration.** MLSys 2024. Activation statistics are used to identify salient channels and select equivalent scaling transformations for low-bit weight quantization.
-   - Paper: https://arxiv.org/abs/2306.00978
-   - MLSys: https://proceedings.mlsys.org/paper_files/paper/2024/hash/42a452cbafa9dd64e9ba4aa95cc1ef21-Abstract-Conference.html
-   - Project: https://hanlab.mit.edu/projects/awq
+1. **Qwen4 official repository**
+   - https://github.com/QwenLM/Qwen4
 
-2. **GPTQ — Accurate Post-Training Quantization for Generative Pre-trained Transformers.** Approximate second-order information is used to guide one-shot weight quantization.
-   - Paper: https://arxiv.org/abs/2210.17323
-   - Implementation: https://github.com/IST-DASLab/gptq
+2. **Qwen4-35B-A3B model card**
+   - https://huggingface.co/Qwen/Qwen4-35B-A3B
 
-3. **SmoothQuant — Accurate and Efficient Post-Training Quantization for Large Language Models.** Uses mathematically equivalent channel scaling to migrate quantization difficulty between activations and weights; W8A8 is the primary focus.
-   - Paper: https://arxiv.org/abs/2211.10438
-   - PMLR: https://proceedings.mlr.press/v202/xiao23c.html
-   - Project: https://github.com/mit-han-lab/smoothquant
+3. **Qwen4 architecture and vLLM day-0 support**
+   - https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b
 
-## Runtime and calibration
+## Qwen4 quantization baseline
 
-4. **llama.cpp** — local inference runtime and GGUF ecosystem.
-   - Repository: https://github.com/ggml-org/llama.cpp
+4. **ggml-org Qwen4-35B-A3B GGUF**
+   - https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+   - Provides BF16, Q8_0, Q6_K and Q4_K_M sizes, resident-memory estimates, imatrix use, sensitive-tensor precision choices, KL and top-token agreement results.
 
-5. **llama.cpp importance matrix (imatrix)** — collects model importance statistics using a calibration text file and can be used during quantization.
-   - Documentation: https://github.com/ggml-org/llama.cpp/blob/master/tools/imatrix/README.md
+## Reference runtime and tools
 
-## How these references are used
+5. **llama.cpp**
+   - https://github.com/ggml-org/llama.cpp
 
-- AWQ, GPTQ and SmoothQuant are research baselines, not claims that PocketVPS has reimplemented those algorithms.
-- llama.cpp is the initial inference and GGUF integration target.
-- The PocketVPS mixed-precision planner, tensor-coverage audit, expert paging policy and resource scheduler are project engineering proposals. They must be benchmarked independently.
-- Follow the licence of each implementation, model, tokenizer and dataset. A permissive project-code licence does not grant rights to redistribute model weights.
+6. **llama.cpp Android deployment**
+   - https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
 
+7. **llama.cpp quantizer**
+   - https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
 
-## Knowledge distillation
+8. **llama.cpp importance matrix**
+   - https://github.com/ggml-org/llama.cpp/tree/master/tools/imatrix
 
-6. **Hinton et al. — Distilling the Knowledge in a Neural Network.** Foundational teacher/student soft-target distillation.
-   - Paper: https://arxiv.org/abs/1503.02531
+## How these sources are used
 
-7. **DistilBERT — A distilled version of BERT.** Encoder-model distillation using language-modeling and representation objectives.
-   - Paper: https://arxiv.org/abs/1910.01108
-
-8. **TinyBERT — Distilling BERT for Natural Language Understanding.** Uses embedding, hidden-state, attention and prediction-level transfer for encoder models.
-   - Paper: https://arxiv.org/abs/1909.10351
-
-9. **MiniLM — Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers.**
-   - Paper: https://arxiv.org/abs/2002.10957
-
-10. **MiniLLM — Knowledge Distillation of Large Language Models.** Studies reverse-KL-oriented distillation for autoregressive language models.
-    - Paper: https://arxiv.org/abs/2306.08543
-
-11. **GKD — On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes.**
-    - Paper: https://arxiv.org/abs/2306.13649
-    - TRL guide: https://github.com/huggingface/trl/blob/main/docs/source/gkd_trainer.md
-    - TRL implementation: https://github.com/huggingface/trl/blob/main/trl/experimental/gkd/gkd_trainer.py
-
-12. **TRL SFTTrainer.** Supervised sequence-level training on standard or conversational prompt/completion datasets.
-    - Guide: https://github.com/huggingface/trl/blob/main/docs/source/sft_trainer.md
-    - Source: https://github.com/huggingface/trl/blob/main/trl/trainer/sft_trainer.py
-
-13. **DeepSeek-R1.** The maintainers describe reasoning-data distillation into smaller dense Qwen and Llama models.
-    - Paper: https://arxiv.org/abs/2501.12948
-    - Repository: https://github.com/deepseek-ai/DeepSeek-R1
-
-## How distillation references are used
-
-- The TRL GKD implementation is used through an experimental wrapper; PocketVPS does not claim to have independently reimplemented GKD.
-- DeepSeek-R1 distilled checkpoints are external baselines, not PocketVPS-trained models.
-- DistilBERT, TinyBERT and MiniLM are encoder-focused foundations. Their layer/attention losses require architecture-aware adaptation before use on decoder-only LLMs.
-- A trained checkpoint is not assumed to preserve teacher quality. Every student must pass held-out task, language, safety and device benchmarks.
+- QwenLM is the source of truth for the target model architecture and official weights.
+- The ggml-org GGUF card is a public quantization and memory baseline, not a PocketVPS result.
+- llama.cpp is the reference local runtime and Android deployment baseline.
+- LCQPK12, LCQEX18 and LCQE are PocketVPS internal work. Their exact codec layout and full-model quality claims must be established from PocketVPS source and tests, not inferred from external papers.
