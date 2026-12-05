@@ -123,6 +123,18 @@ J_B=D_B+\lambda S_B+\mu t_B.
 
 The 4-bit and 6-bit expert-matrix experiments are the current low-bit evidence. The 0.5–3-bit rates remain research targets, not demonstrated LCQPK12/LCQEX18 capabilities.
 
+### 4.5 External low-bit algorithms under evaluation
+
+The Qwen4 ultra-low-bit research record compares established methods that may help lower effective bits-per-weight while protecting outlier and sensitive tensors:
+
+- **SpQR:** 3–4-bit quantized weights plus sparse high-precision outlier corrections.
+- **QuIP#:** randomized Hadamard incoherence processing and E8 lattice vector codebooks for extreme low-bit weight-only quantization.
+- **AQLM:** additive vector codebooks that represent groups of weights as sums of code vectors, with published 2-bit and 1-bit configurations.
+- **KIVI:** asymmetric 2-bit KV-cache quantization, to be tested only on Qwen4 QSA KV cache; GDN recurrent state is a separate structure.
+- **HQQ:** 1–2-bit quantization research reference, but its documented CUDA/XPU hardware support is not assumed to work on T820.
+
+These are external research candidates, not LCQPK12/LCQEX18 implementations and not Qwen4/RG406V results. The compatibility and validation plan is in [QWEN4_ULTRA_LOW_BIT_RESEARCH.md](QWEN4_ULTRA_LOW_BIT_RESEARCH.md).
+
 ## 5. Qwen4-specific execution design
 
 ### 5.1 Tensor inventory and address map
