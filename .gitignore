@@ -3,6 +3,7 @@
 *.imatrix
 *.imatrix.gguf
 *.report.json
+*.partial.gguf
 *.ggml
 *.safetensors
 *.bin
