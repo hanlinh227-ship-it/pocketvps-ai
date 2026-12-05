@@ -307,3 +307,18 @@ Never commit private prompts, API keys, personal data or model weights to this s
 - **DEVICE-VALIDATED:** the exact artifact passed sustained tests on a named device.
 
 A script existing is not the same as a model being trained. A trained model is not automatically quality-validated or mobile-ready.
+
+
+## 10. PocketVPS implementation status
+
+| Path | Function | Status |
+|---|---|---|
+| research/distillation/generate_teacher_data.py | Generate teacher responses from a local OpenAI-compatible endpoint; record hashes/provenance; resume safely | Implemented utility; not run against a real teacher in this project |
+| research/distillation/train_sequence_kd.py | Train the student with TRL SFTTrainer on teacher-generated prompt/completion text | Experimental wrapper; no checkpoint produced |
+| research/distillation/train_gkd.py | Train with upstream TRL GKDTrainer and same-tokenizer validation | Experimental wrapper; no checkpoint produced |
+| research/distillation/losses.py | Masked forward-KL, reverse-KL and generalized-JSD reference losses | Implemented reference functions; PyTorch tests require the optional dependency |
+| tests/test_distillation_data.py | Validate JSONL parsing, tokenizer guards and local/remote endpoint policy | Added |
+| tests/test_distillation_losses.py | Numerical tests for the PyTorch loss functions | Added; skipped automatically if PyTorch is unavailable |
+
+The current verification environment did not have PyTorch installed. Python syntax checks and non-PyTorch data/CLI tests pass, but the tensor-loss tests were skipped. No teacher model was loaded, no student training was run, and no checkpoint or quality improvement is claimed.
+
