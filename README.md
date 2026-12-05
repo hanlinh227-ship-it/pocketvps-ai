@@ -62,7 +62,7 @@ These are partial tests. They do not prove 100% model coverage, 40-layer correct
 
 ## Compression and execution research
 
-The project’s current internal codec names are **LCQPK12** and **LCQEX18**. Rust/LCQE work targets direct blockwise execution from compressed weights. The public byte-level codec specification still needs to be extracted from the active encoder/decoder implementation; see [LCQPK12 / LCQEX18 status](docs/LCQPK12_LCQEX18_STATUS.md). We do not guess the format layout.
+The project’s current internal codec names are **LCQPK12** and **LCQEX18**. Rust/LCQE work targets direct blockwise execution from compressed weights. The active RG406V implementation has not yet been published as a reproducible LCQE source tree in this repository; the public byte-level codec specification still needs to be extracted from the encoder/decoder implementation. See [LCQPK12 / LCQEX18 status](docs/LCQPK12_LCQEX18_STATUS.md). We do not guess the format layout.
 
 Key research:
 - activation/importance-aware mixed precision;
