@@ -1,192 +1,118 @@
-# Integration and Operations
+# Qwen4-35B-A3B / RG406V — Integration and Operations
 
-## 1. System layout
+## 1. Operating scope
 
-PocketVPS is designed as a local-first stack:
+The only model target is Qwen4-35B-A3B. The only deployment target is the Anbernic RG406V. The system is designed to run rootless on Android 13 with a locked bootloader.
 
-~~~
-Android / Windows / Linux device
-  ├─ Device probe
-  │   └─ RAM, storage, CPU, OS, battery and thermal signals
-  ├─ Model manager
-  │   └─ licence, provenance, hashes, manifests and model files
-  ├─ Inference backend
-  │   ├─ llama.cpp server (initial supported integration)
-  │   └─ LCQE experimental backend (future custom Rust path)
-  ├─ Rust gateway
-  │   └─ local OpenAI-compatible API
-  ├─ Agent supervisor
-  │   └─ bounded queue, tools, memory and cancellation
-  └─ Metrics and dashboard
-      └─ model readiness, RAM, latency, tokens/s, temperature
-~~~
+## 2. Startup sequence
 
-The default inference backend is llama.cpp because it provides a mature CPU/ARM path and GGUF support. Rust is used for the gateway, device supervisor, resource policy and future custom kernels. A custom LCQE path should be introduced only after it passes parity tests against the reference backend.
+1. Probe Android memory, free storage, CPU load, battery and thermal state.
+2. Load the Qwen4 tokenizer and model metadata.
+3. Verify the 1,466-tensor source map and compressed block manifest.
+4. Verify checksums for blocks required by the first layer.
+5. Start the Rust/LCQE block reader and bounded cache.
+6. Initialize PLE address index, GDN recurrent state and QSA KV state.
+7. Execute a small readiness pass against the reference test vector.
+8. Start the local API only after the model readiness test succeeds.
+9. Start watchdog supervision and publish service state.
 
+Gateway health, backend health, model readiness and generation readiness are separate states.
 
-## 2. GGUF quantization integration
+## 3. Rootless Android operation
 
-The repository includes tools/gguf_quantize.py, a wrapper around llama.cpp's supported GGUF utilities. It does not download model weights or claim that a successful conversion preserves quality.
+The recovered working sessions used PRoot/Linux on Android with the bootloader still locked. The runtime must not require root, firmware replacement, kernel changes or unsupported overclocking.
 
-First build or obtain matching llama.cpp tools and verify their versions. Start from a supported high-precision GGUF file; avoid repeated requantization.
+Respect Android background execution rules. Use the existing runit/watchdog direction for process supervision and persist only the minimal state required to recover compression and inference.
 
-Example with a local calibration corpus:
+## 4. Compression workers and inference priority
 
-~~~
-python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --calibration ./examples/calibration/local-calibration.txt --quant-type Q4_K_M --llama-imatrix ./build/bin/llama-imatrix --llama-quantize ./build/bin/llama-quantize --max-buffer-size-mib 256
-~~~
+The V22 design used separate resource lanes:
+- compression workers: CPU 4–6;
+- inference: CPU 0–1;
+- independent Rust audit: CPU 2.
 
-Or reuse a previously generated importance matrix:
+These were historical scheduling assignments, not a universal affinity policy. Runtime scheduling must probe actual CPU topology and thermal state before applying worker limits. Inference should receive priority over background compression. Audit and compression must pause under memory or thermal pressure.
 
-~~~
-python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --imatrix ./models/model.imatrix.gguf --quant-type Q4_K_M --llama-quantize ./build/bin/llama-quantize
-~~~
+Every batch must checkpoint:
+- tensor ID and logical element range;
+- source and output hashes;
+- compressed block offsets;
+- verified element count;
+- error count;
+- restart/resume cursor.
 
-The wrapper writes a JSON report with file sizes, SHA-256 hashes, quantization type, compression ratio and elapsed time. It refuses to overwrite an existing output unless --overwrite is supplied. Keep calibration text and model artifacts out of Git unless their licences and privacy status permit publication.
+## 5. Memory manager
 
-After quantization, run the logical coverage audit, load the model, compare held-out perplexity/task scores, and measure memory, sustained tokens/s and temperature. The wrapper's success status is only a conversion result, not a quality or device-validation result.
+Use a strict byte budget for:
+- active layer blocks;
+- selected expert blocks;
+- PLE blocks;
+- QSA KV cache;
+- GDN recurrent state;
+- activations and accumulators;
+- runtime and Android reserve.
 
-## 3. Local backend
+The cache may evict only blocks with no active kernel references. Expert cache eviction never deletes the expert from the model index. PLE cache eviction never changes the logical address map.
 
-Build or obtain a llama.cpp build compatible with the device's OS and CPU architecture. Confirm that the build includes the server executable.
+## 6. Local VPS API
 
-Example host command (flags can vary by llama.cpp version):
+The recovered project state reported:
+- local API bound to 127.0.0.1;
+- Bearer-token protection;
+- runit/watchdog process supervision;
+- ADB connectivity for maintenance.
 
-~~~
-llama-server -m ./models/model.gguf --host 127.0.0.1 --port 8080 -c 2048
-~~~
+The API must not be exposed to the public internet without a separately reviewed secure tunnel/TLS design. Do not log bearer tokens or private prompts.
 
-Keep the backend bound to loopback. The gateway connects to it locally.
+Required API states:
+- service process alive;
+- model manifest valid;
+- inference backend ready;
+- all requested layer blocks available;
+- generation request running;
+- generation completed/failed/cancelled.
 
-## 4. Rust gateway
+A healthy HTTP process must not be labelled “model ready” unless the model passes a real inference probe.
 
-Set the backend URL and run the gateway:
+## 7. Generation policy
 
-PowerShell:
-~~~
-$env:POCKETVPS_BACKEND_URL = "http://127.0.0.1:8080"
-$env:POCKETVPS_BIND = "127.0.0.1:8787"
-cargo run --manifest-path gateway/Cargo.toml
-~~~
+The selected policy is no artificial output-token cap: n_predict=-1 and reasoning_budget=-1. The device's actual memory and model context remain finite. The runtime must reject or backpressure requests that exceed the measured context/resource budget rather than silently truncate or pretend to support the full 1M context.
 
-Linux / Termux:
-~~~
-export POCKETVPS_BACKEND_URL=http://127.0.0.1:8080
-export POCKETVPS_BIND=127.0.0.1:8787
-cargo run --manifest-path gateway/Cargo.toml
-~~~
+Generation requires:
+- all 40 layers;
+- final normalization;
+- LM head and logits;
+- sampling;
+- stop/EOS handling;
+- streaming;
+- recurrent GDN state and QSA KV-cache lifecycle.
 
-Check:
-~~~
-curl http://127.0.0.1:8787/health
-curl http://127.0.0.1:8787/v1/models
-~~~
+This path is not yet complete in the recovered project state.
 
-The first gateway milestone forwards non-streaming model-list and chat-completion requests. Streaming, model lifecycle management and backend discovery are later milestones. The health route reports gateway state; it is not proof that a model is loaded or ready.
+## 8. Recovery
 
-## 5. Authentication and network exposure
+On restart:
+1. load last committed coverage checkpoint;
+2. verify output block hashes;
+3. discard or quarantine incomplete temporary blocks;
+4. rebuild the hot cache from the manifest;
+5. restore model runtime state only if its format/version matches;
+6. rerun the readiness probe;
+7. reconcile interrupted tasks and report exact state.
 
-- Default bind is 127.0.0.1.
-- A non-loopback bind must require POCKETVPS_API_KEY.
-- Do not expose the gateway directly to the public internet.
-- For LAN access, use a strong bearer token and firewall restrictions.
-- For remote access, use a secure tunnel or TLS reverse proxy with authentication.
-- Never forward the gateway's client bearer token to the inference backend.
-- Keep logs free of prompts, tokens and personal data by default.
+Never mark stale progress as live.
 
-Example LAN setup:
+## 9. Operational telemetry
 
-PowerShell:
-~~~
-$env:POCKETVPS_API_KEY = "replace-with-a-long-random-secret"
-$env:POCKETVPS_BIND = "0.0.0.0:8787"
-~~~
+Record:
+- available RAM and peak RSS;
+- storage free space and I/O latency;
+- block cache hit/miss and bytes read;
+- compression throughput and error count;
+- layer forward latency;
+- tokens/s after generation is complete;
+- QSA KV bytes and GDN state bytes;
+- CPU utilization, temperature, throttling and battery drain;
+- service restart and recovery count.
 
-Use a secret manager or OS credential store in production. Do not commit secrets to .env files.
-
-## 6. Agent execution model
-
-Every task passes through:
-1. request validation;
-2. identity and permission check;
-3. resource admission;
-4. bounded queue;
-5. model inference;
-6. tool authorization, if a tool is explicitly enabled;
-7. response and redacted audit event.
-
-Tool permissions are deny-by-default. Each tool must declare allowed inputs, filesystem scope, network scope, timeout, maximum output size and cancellation behavior. No unrestricted shell, trading execution or device modification is enabled by default.
-
-## 7. Resource-aware scheduling
-
-Before admitting a task, estimate:
-
-\[
-M_{\mathrm{need}}=M_{\mathrm{weights}}+M_{\mathrm{KV}}+
-M_{\mathrm{activations}}+M_{\mathrm{runtime}}+M_{\mathrm{reserve}}.
-\]
-
-Admit only if the free-memory headroom exceeds the estimate. Also check CPU load, temperature, battery and charging state. Reduce concurrency or context length before attempting to load another model.
-
-Suggested operating states:
-- NORMAL: full supported context and one generation at a time.
-- MEMORY_PRESSURE: reject new model loads, reduce concurrency, unload idle models.
-- THERMAL_LIMIT: reduce threads and generation concurrency; pause background calibration.
-- LOW_BATTERY: suspend nonessential jobs and avoid long conversions.
-- RECOVERY: restart the backend, verify model hashes, reload metadata and report readiness only after a successful probe.
-
-Thresholds must be measured per device; do not hard-code one temperature or battery threshold for all phones.
-
-## 8. Android deployment
-
-The first mobile target is a rootless Android ARM64 deployment:
-- build native ARM64 components or use a supported Termux environment;
-- use a foreground service for persistent operation where Android policy requires it;
-- show a persistent notification with model and service state;
-- respect Doze, battery optimization and vendor background restrictions;
-- implement graceful shutdown, restart and state recovery;
-- never assume that a screen-off phone will keep a process alive without a service policy;
-- do not require bootloader unlock, root, firmware modification or CPU overclocking.
-
-For the Anbernic RG406V reference profile, see [RG406V device profile](RG406V_PROFILE.md).
-
-## 9. Operations and recovery
-
-Startup order:
-1. probe device resources;
-2. verify model files and SHA-256;
-3. load the model manifest;
-4. start inference backend;
-5. wait for backend readiness;
-6. start gateway;
-7. start agent supervisor;
-8. publish dashboard status.
-
-Shutdown order:
-1. stop accepting new tasks;
-2. cancel or finish active requests;
-3. flush metadata and audit records;
-4. unload model if supported;
-5. stop backend and gateway.
-
-Recovery checks:
-- compare model file hashes to the manifest;
-- distinguish gateway-up from backend-ready;
-- never mark stale metrics as live;
-- reconcile task state after a crash;
-- retain only minimal, redacted logs.
-
-## 10. Observability
-
-Measure:
-- model load time;
-- first-token latency;
-- sustained tokens/s at defined context lengths;
-- peak resident memory;
-- weight and KV-cache bytes;
-- CPU utilization and thread count;
-- temperature and throttling;
-- battery drain per generated token or per minute;
-- error rate and restart count.
-
-Publish benchmark conditions with every result. A peak number without duration, context length and device temperature is not a useful mobile benchmark.
+The latest recovered state was 26.59% coverage, 18/40 forward layers and 5.39 GB available RAM. This is a historical snapshot, not live telemetry.
