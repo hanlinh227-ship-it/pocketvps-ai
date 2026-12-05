@@ -1,0 +1,9 @@
+{
+  "model_id": "example-model-revision",
+  "tensors": [
+    {"name": "model.embed_tokens.weight", "shape": [32000, 2048]},
+    {"name": "model.layers.0.self_attn.q_proj.weight", "shape": [2048, 2048]},
+    {"name": "model.layers.0.mlp.experts.0.up_proj.weight", "shape": [5632, 2048], "expert_id": 0},
+    {"name": "model.layers.0.mlp.experts.1.up_proj.weight", "shape": [5632, 2048], "expert_id": 1}
+  ]
+}
