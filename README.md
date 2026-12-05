@@ -1,102 +1,143 @@
 # PocketVPS AI
 
-**Make an ordinary device a useful local AI node.**
+**Local AI. Any Device. Your Own VPS.**
 
-PocketVPS AI is an open-source project exploring how to run useful AI agents on phones and everyday computers. It combines local model inference, weight quantization, resource-aware scheduling, and a small self-hosted API so a device can provide AI services over a trusted local network.
+PocketVPS AI is an open-source engineering project exploring how to run useful local AI agents on phones and ordinary computers. It combines adaptive model compression, local inference, resource-aware scheduling and a self-hosted API.
 
-> **Status: early-stage project scaffold.** This repository documents the architecture and initial engineering plan. It does not yet provide a production-ready Android VPS, automatic full-model compression, or verified performance claims.
+> **Project status: early-stage prototype.** The mathematical design, documentation, memory planner, tensor-coverage audit and first Rust gateway are in the repository. The full quantization engine, Android foreground service, custom LCQE kernels and RG406V end-to-end validation are still under development. No production-ready mobile VPS is claimed.
 
-## Vision
+## Core idea
 
-Turn a phone or ordinary PC into a **local-first AI VPS** that can:
-- Run compact language models on-device where hardware permits.
-- Quantize supported model weights to reduce storage and memory bandwidth requirements.
-- Expose local inference through an OpenAI-compatible endpoint.
-- Host lightweight agents and tools with explicit resource limits.
-- Continue working without a paid cloud runtime, subject to local hardware and model licences.
+Turn a supported phone or everyday PC into a local-first AI node that can:
+- run compact language models on-device where hardware permits;
+- compress supported model weights with measured quality loss;
+- preserve every logical tensor and MoE expert mapping in the full-coverage profile;
+- load model chunks or experts on demand when the complete weight bank cannot fit in RAM;
+- expose local inference through an OpenAI-compatible API;
+- orchestrate bounded AI-agent tasks with explicit permissions;
+- report memory, temperature, latency, tokens/s and service health.
 
-## Design principles
+## Architecture
 
-1. **Local-first:** inference and private data stay on the device by default.
-2. **Honest capability reporting:** distinguish model size, RAM use, context length, tokens/s, and measured quality.
-3. **No magic compression:** quantization changes numerical precision and may reduce quality; it cannot make arbitrary large models run on any hardware.
-4. **Safe execution:** tools are disabled by default; no shell, filesystem, trading, or device-control action without explicit policy.
-5. **Reproducible:** pin dependencies, record model provenance, hashes, quantization settings, and benchmark conditions.
-6. **Free/open tooling first:** prefer permissively licensed runtimes and tools; verify each model's licence separately.
-
-## Proposed architecture
-
-```text
+~~~
 Phone / PC
-  ├── Model store (GGUF + provenance + SHA-256)
-  ├── Inference runtime (llama.cpp initially)
-  ├── PocketVPS gateway (local OpenAI-compatible API)
-  ├── Agent scheduler (CPU/RAM/thermal-aware)
-  ├── Tool sandbox (disabled by default)
-  └── Metrics (RAM, temperature, latency, tokens/s)
-           │
-           └── LAN clients / optional authenticated remote access
-```
+  ├── Device probe
+  ├── Model store + provenance + SHA-256
+  ├── Compression planner + coverage audit
+  ├── Inference backend: llama.cpp first
+  ├── Experimental Rust LCQE / chunked execution path
+  ├── Rust local gateway
+  ├── Resource-aware multi-agent supervisor
+  ├── Deny-by-default tool sandbox
+  └── Metrics + dashboard
+       └── Local clients / authenticated LAN
+~~~
 
-## Planned components
+See:
+- [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
+- [Full-coverage compression pipeline](docs/COMPRESSION_PIPELINE.md)
+- [Integration and operations](docs/INTEGRATION_AND_OPERATIONS.md)
+- [RG406V reference profile](docs/RG406V_PROFILE.md)
+- [Research references](docs/REFERENCES.md)
+- [Roadmap](docs/ROADMAP.md)
 
-| Component | Responsibility | Initial direction |
+## Adaptive compression: quality is part of the objective
+
+The project does not optimize only for the smallest file. It treats compression as a constrained rate-distortion problem:
+
+\[
+\min_{\{b_l\}}\sum_l \lambda_l N_lD_l(b_l)
+\quad\text{subject to}\quad
+S(\{b_l\})\le B_W.
+\]
+
+Here each layer receives a precision based on measured sensitivity and distortion. The design studies group-wise quantization, activation-aware scaling, approximate second-order sensitivity, mixed-bit allocation, low-rank residuals and optional distillation. These are documented research directions; only implemented and tested components are labelled as such.
+
+Structural coverage and numerical quality are separate gates. The full-coverage profile requires all logical tensors and expert IDs to remain represented. A coverage report alone does not prove that decoded values or model intelligence are unchanged.
+
+## Repository components
+
+| Path | Purpose | Status |
 |---|---|---|
-| Model optimizer | Quantize supported weights and verify output | llama.cpp tooling / GGUF |
-| Inference runtime | Load and serve local models | llama.cpp server |
-| Gateway | Stable local API and health checks | Rust |
-| Agent runtime | Tool routing, task queue, cancellation | Rust |
-| Device manager | RAM, CPU, thermal and battery policies | Android + Linux/Windows |
-| Benchmarks | Quality, speed, memory and thermal tests | Reproducible test suite |
+| gateway/ | Rust local API gateway; forwards non-streaming model and chat requests | Prototype |
+| tools/compression_planner.py | Weight/KV memory estimator and mixed-bit planner | Implemented reference tool |
+| tools/coverage_audit.py | Logical tensor and expert mapping audit | Implemented reference tool |
+| docs/ | Math, pipeline, integration, device and security specifications | Available |
+| tests/ | Unit tests for reference tools | Added; run locally before release |
+| examples/ | Example manifests and device profile | Illustrative only |
 
-## Model compression
+## Quick start: planner and coverage tools
 
-The first target is **GGUF post-training quantization**, not arbitrary lossless compression. Candidate formats include Q8_0, Q6_K, Q5_K_M and Q4_K_M. The best choice depends on the model architecture, runtime support, RAM, speed and quality requirements.
+From the repository root:
 
-Every quantized artifact should record:
-- Original model name, version, source and licence.
-- Original and output SHA-256 hashes.
-- Quantization tool/version and exact command.
-- File size and peak RAM during conversion.
-- Evaluation dataset, quality metric and measured degradation.
+~~~
+python -m unittest discover -s tests -v
+~~~
 
-Do not publish or redistribute model weights unless their licence permits it.
+Estimate a model's memory (example dimensions only):
 
-## Target devices
+~~~
+python tools/compression_planner.py estimate --params 1700000000 --bits 4 --group-size 128 --layers 28 --context 2048 --kv-heads 8 --head-dim 128 --kv-bytes 2 --runtime-mib 512 --reserve-mib 512 --available-mib 4700
+~~~
 
-- Android phones: ARM64, Android service lifecycle, thermal and battery constraints.
-- Linux PCs: CPU/GPU inference and service management.
-- Windows PCs: local runtime and LAN gateway.
-- Handheld devices such as the Anbernic RG406V are experimental targets; feasibility must be measured against actual RAM, chipset, Android version and thermals.
+Audit that an encoded manifest represents every source tensor:
 
-## Quick start
+~~~
+python tools/coverage_audit.py examples/source_manifest.example.json examples/coverage_manifest.example.json
+~~~
 
-This scaffold is not yet an installable application. The initial development path is:
+The mixed-bit planner requires measured per-layer distortion curves. The values in examples/quantization_profile.example.json are placeholders for demonstrating the schema and must not be used as research results.
 
-1. Install a supported llama.cpp build for your device.
-2. Obtain a model whose licence permits your intended use.
-3. Convert/quantize it to GGUF using the model's documented conversion path.
-4. Start the local inference server bound to loopback first.
-5. Benchmark memory, latency, tokens/s, temperature and output quality.
-6. Only then expose the API to the LAN, with authentication and firewall rules.
+## Run the local gateway
 
-See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md), and [Security](SECURITY.md).
+The gateway expects a local inference backend that implements llama.cpp's OpenAI-compatible endpoints.
+
+PowerShell:
+
+~~~
+$env:POCKETVPS_BACKEND_URL = "http://127.0.0.1:8080"
+$env:POCKETVPS_BIND = "127.0.0.1:8787"
+cargo run --manifest-path gateway/Cargo.toml
+~~~
+
+Start a compatible backend separately, for example:
+
+~~~
+llama-server -m ./models/model.gguf --host 127.0.0.1 --port 8080 -c 2048
+~~~
+
+Check gateway state:
+- GET http://127.0.0.1:8787/health — gateway process status.
+- GET http://127.0.0.1:8787/readyz — checks the backend health endpoint.
+- GET http://127.0.0.1:8787/v1/models — forwards model listing.
+- POST http://127.0.0.1:8787/v1/chat/completions — forwards non-streaming chat requests.
+
+Default binding is loopback. A non-loopback bind is refused unless POCKETVPS_API_KEY is set. Streaming is not implemented in this gateway version. See [operations and security](docs/INTEGRATION_AND_OPERATIONS.md).
+
+## Target hardware
+
+The initial reference target includes Android ARM64 handhelds and phones, Linux PCs and Windows PCs. The Anbernic RG406V profile is documented separately. Hardware feasibility must be measured against real available RAM, flash bandwidth, thermal limits and Android process lifecycle.
+
+A sparse MoE model's active-parameter count is not its total storage requirement. A 35B-parameter model at 4-bit needs approximately 17.5 GB of raw weight payload before metadata even if only 3B parameters are active for a token. On constrained devices this requires paging/offload or a smaller model, and paging may limit interactive speed.
+
+## Safety and privacy
+
+- Local-first by default; no paid cloud runtime is required by the architecture.
+- No automatic trading or financial execution.
+- No root, bootloader unlock, firmware modification or unsupported overclocking requirement.
+- No unrestricted shell or filesystem agent tools by default.
+- No secrets, personal data, logs, device IDs or model weights in Git.
+- Do not expose an unauthenticated inference endpoint to a LAN or the public internet.
+- Respect model, tokenizer, dataset and third-party runtime licences.
 
 ## Roadmap
 
-- [x] Public project scaffold and technical scope
-- [ ] Device capability probe (RAM, CPU, thermal, storage)
-- [ ] Reproducible GGUF quantization wrapper
-- [ ] Local API gateway and health endpoint
-- [ ] Android foreground service prototype
-- [ ] Resource-aware agent scheduler
-- [ ] Benchmark suite across phone and PC hardware
-- [ ] Authenticated LAN access and recovery controls
+See [docs/ROADMAP.md](docs/ROADMAP.md). The next engineering milestones are a reproducible GGUF quantization wrapper, a backend parity test, an Android ARM64 service prototype, and sustained RG406V benchmarks.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please include device details, exact commands, model provenance, logs with secrets removed, and reproducible measurements. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. Provide exact device/runtime/model versions, sanitized logs, reproducible commands and measured results. Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Project code is licensed under the MIT License. Model weights, datasets, and third-party runtimes retain their own licences.
+Project code is MIT-licensed. Model weights, datasets and third-party runtimes retain their own licences.
