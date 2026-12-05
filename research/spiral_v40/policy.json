@@ -1,0 +1,254 @@
+{
+  "version": "V40",
+  "name": "Progressive error ledger and post-coverage plan",
+  "parent": "V39",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_base_archive_bytes": 1000000000,
+  "base_weight_tile_budget_bytes": 900000000,
+  "base_global_overhead_budget_bytes": 100000000,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "learning": {
+    "allow_kib_growth": true,
+    "per_session_page_bytes": 4096,
+    "lab_single_matrix_max_pages": 256,
+    "global_lifetime_cap": "not_specified_by_user",
+    "total_accounting": "measured_base_archive_plus_all_committed_update_bytes_and_required_side_information",
+    "try_existing_reserved_capacity_first": true,
+    "base_immutable": true,
+    "training_changes_effective_model": true,
+    "rank_per_new_page": 1,
+    "precision_candidates": [
+      4,
+      8,
+      16
+    ],
+    "validation_ratio_max": 0.01,
+    "previous_regression_max": 0.005,
+    "oversize_policy": "reject_or_consolidate",
+    "production_enabled": false
+  },
+  "compression": {
+    "exact_source_and_exact_current_transport_separate": true,
+    "preview_production_allowed": false,
+    "router_exact": true,
+    "max_raw_tile_bytes": 262144,
+    "planned_index_bytes": 16,
+    "keep_all_correction_bits": true,
+    "migration_enabled": false
+  },
+  "observations": {
+    "unit_tests_passed": 6,
+    "sampled_projection_words": 163840,
+    "real_token_count": 3,
+    "v35_exact_bpp": 10.702294921875,
+    "progressive_aggregate": [
+      {
+        "mantissa_bits": 0,
+        "base_bpp": 3.70556640625,
+        "correction_bpp": 7.001220703125,
+        "exact_bpp": 10.706787109375,
+        "max_real_projection_rel": 0.30509404017442837,
+        "max_synthetic_projection_rel": 0.2556789306487753
+      },
+      {
+        "mantissa_bits": 2,
+        "base_bpp": 5.70537109375,
+        "correction_bpp": 5.001220703125,
+        "exact_bpp": 10.706591796875,
+        "max_real_projection_rel": 0.06176682898241631,
+        "max_synthetic_projection_rel": 0.0625662454032067
+      },
+      {
+        "mantissa_bits": 4,
+        "base_bpp": 7.706298828125,
+        "correction_bpp": 3.001220703125,
+        "exact_bpp": 10.70751953125,
+        "max_real_projection_rel": 0.017839646098604327,
+        "max_synthetic_projection_rel": 0.014561871759263422
+      },
+      {
+        "mantissa_bits": 6,
+        "base_bpp": 9.705615234375,
+        "correction_bpp": 1.001220703125,
+        "exact_bpp": 10.7068359375,
+        "max_real_projection_rel": 0.0038109509058117798,
+        "max_synthetic_projection_rel": 0.004929726051411981
+      },
+      {
+        "mantissa_bits": 7,
+        "base_bpp": 10.7064453125,
+        "correction_bpp": 0.0,
+        "exact_bpp": 10.7064453125,
+        "max_real_projection_rel": 0.0,
+        "max_synthetic_projection_rel": 0.0
+      }
+    ],
+    "router": {
+      "source_sha256": "5f15094df25c2d8d8cef4c7b15fe72ba92daf3b25c01bc1e97fea68f72453a9a",
+      "shape": [
+        256,
+        2048
+      ],
+      "current_packed_vs_original": {
+        "topk": 8,
+        "positions": 3,
+        "same_set_count": 3,
+        "certified_count": 3,
+        "min_margin": 0.007061822375802329,
+        "max_logit_error": 1.6845614130289732e-06,
+        "per_position_margin": [
+          0.007061822375802329,
+          0.03512712059243395,
+          0.030416495414879563
+        ],
+        "per_position_error": [
+          1.6063717094283447e-06,
+          1.6845614130289732e-06,
+          1.498534781596561e-06
+        ]
+      },
+      "modes": [
+        {
+          "mantissa_bits": 0,
+          "topk": 8,
+          "positions": 3,
+          "same_set_count": 0,
+          "certified_count": 0,
+          "min_margin": 0.007061822375802329,
+          "max_logit_error": 1.133587516215199,
+          "per_position_margin": [
+            0.007061822375802329,
+            0.03512712059243395,
+            0.030416495414879563
+          ],
+          "per_position_error": [
+            1.0410644281327777,
+            1.133587516215199,
+            0.9946449624779987
+          ]
+        },
+        {
+          "mantissa_bits": 2,
+          "topk": 8,
+          "positions": 3,
+          "same_set_count": 0,
+          "certified_count": 0,
+          "min_margin": 0.007061822375802329,
+          "max_logit_error": 0.1672559803843221,
+          "per_position_margin": [
+            0.007061822375802329,
+            0.03512712059243395,
+            0.030416495414879563
+          ],
+          "per_position_error": [
+            0.16137631503305272,
+            0.12740437145036054,
+            0.1672559803843221
+          ]
+        },
+        {
+          "mantissa_bits": 4,
+          "topk": 8,
+          "positions": 3,
+          "same_set_count": 3,
+          "certified_count": 0,
+          "min_margin": 0.007061822375802329,
+          "max_logit_error": 0.056190065578807236,
+          "per_position_margin": [
+            0.007061822375802329,
+            0.03512712059243395,
+            0.030416495414879563
+          ],
+          "per_position_error": [
+            0.038100721464049414,
+            0.056190065578807236,
+            0.0387059713243616
+          ]
+        },
+        {
+          "mantissa_bits": 6,
+          "topk": 8,
+          "positions": 3,
+          "same_set_count": 3,
+          "certified_count": 0,
+          "min_margin": 0.007061822375802329,
+          "max_logit_error": 0.026584179004643715,
+          "per_position_margin": [
+            0.007061822375802329,
+            0.03512712059243395,
+            0.030416495414879563
+          ],
+          "per_position_error": [
+            0.022099038827947837,
+            0.026584179004643715,
+            0.024430811733040514
+          ]
+        },
+        {
+          "mantissa_bits": 7,
+          "topk": 8,
+          "positions": 3,
+          "same_set_count": 3,
+          "certified_count": 3,
+          "min_margin": 0.007061822375802329,
+          "max_logit_error": 0.0,
+          "per_position_margin": [
+            0.007061822375802329,
+            0.03512712059243395,
+            0.030416495414879563
+          ],
+          "per_position_error": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "production_policy": "keep_exact"
+    },
+    "exact_wrong_words": 0,
+    "full_model_verified": false,
+    "native_verified": false,
+    "target_met": false,
+    "registry_counts": {
+      "registry_labeled_lossy": 33050630144,
+      "registry_labeled_exact": 162462355,
+      "missing": 23610169344
+    },
+    "storage_forecast": {
+      "sample_payload_bits_per_element": 8.31484184859675,
+      "estimated_remaining_payload_bytes": 24539353015,
+      "estimated_full_current_payload_bytes": 59059554444,
+      "estimated_free_at_100_bytes": 31938650185,
+      "estimated_extra_staging_headroom_bytes": 15832522825,
+      "target_archive_bytes": 1000000000,
+      "estimated_target_fits_staging": true,
+      "estimated_required_reduction_current_to_target": 59.059554444,
+      "disk_reserve_bytes": 16106127360,
+      "excludes_future_growth_and_filesystem_overhead": true
+    },
+    "export_matches_registry_count": false
+  },
+  "next": "Study exact correction-plane redundancy and native exact capsule transport; verify complete audited base, independent source/graph parity and measured inclusive archive before migration."
+}
