@@ -66,10 +66,7 @@ async fn ready(State(state): State<AppState>) -> Result<Json<Value>, (StatusCode
     })))
 }
 
-fn authorize(
-    state: &AppState,
-    headers: &HeaderMap,
-) -> Result<(), (StatusCode, String)> {
+fn authorize(state: &AppState, headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
     if let Some(expected) = &state.api_key {
         let supplied = headers
             .get(header::AUTHORIZATION)
@@ -89,8 +86,8 @@ fn authorize(
 async fn upstream_to_response(
     upstream: reqwest::Response,
 ) -> Result<Response, (StatusCode, String)> {
-    let status = StatusCode::from_u16(upstream.status().as_u16())
-        .unwrap_or(StatusCode::BAD_GATEWAY);
+    let status =
+        StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
     let content_type = upstream.headers().get(header::CONTENT_TYPE).cloned();
     let body = upstream.bytes().await.map_err(|error| {
         (
@@ -188,8 +185,7 @@ async fn main() {
     let api_key = env::var("POCKETVPS_API_KEY")
         .ok()
         .filter(|value| !value.is_empty());
-    let bind =
-        env::var("POCKETVPS_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into());
+    let bind = env::var("POCKETVPS_BIND").unwrap_or_else(|_| "127.0.0.1:8787".into());
     let addr: SocketAddr = bind
         .parse()
         .expect("POCKETVPS_BIND must be a valid socket address");
