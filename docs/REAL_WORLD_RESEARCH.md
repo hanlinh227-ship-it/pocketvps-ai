@@ -353,6 +353,8 @@ These are external published checkpoints, not PocketVPS-trained models. PocketVP
 
 Implemented in this repository:
 - experimental TRL GKD training wrapper;
+- local-first teacher-response JSONL generator with provenance and resume support;
+- sequence-level SFT path that supports teacher/student tokenizer differences;
 - strict student/teacher tokenizer-vocabulary compatibility check;
 - masked forward-KL, reverse-KL and generalized-JSD reference loss functions;
 - synthetic JSONL schema examples;
