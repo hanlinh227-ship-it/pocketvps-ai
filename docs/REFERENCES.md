@@ -56,7 +56,11 @@ The project distinguishes established published methods from its own proposed in
     - TRL guide: https://github.com/huggingface/trl/blob/main/docs/source/gkd_trainer.md
     - TRL implementation: https://github.com/huggingface/trl/blob/main/trl/experimental/gkd/gkd_trainer.py
 
-12. **DeepSeek-R1.** The maintainers describe reasoning-data distillation into smaller dense Qwen and Llama models.
+12. **TRL SFTTrainer.** Supervised sequence-level training on standard or conversational prompt/completion datasets.
+    - Guide: https://github.com/huggingface/trl/blob/main/docs/source/sft_trainer.md
+    - Source: https://github.com/huggingface/trl/blob/main/trl/trainer/sft_trainer.py
+
+13. **DeepSeek-R1.** The maintainers describe reasoning-data distillation into smaller dense Qwen and Llama models.
     - Paper: https://arxiv.org/abs/2501.12948
     - Repository: https://github.com/deepseek-ai/DeepSeek-R1
 
