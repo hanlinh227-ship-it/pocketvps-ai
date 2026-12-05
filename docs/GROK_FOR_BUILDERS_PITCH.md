@@ -12,7 +12,7 @@ PocketVPS AI is an attempt to run the complete open-weight Qwen4-35B-A3B as a lo
 
 The project does not replace Qwen4 with a smaller student model. Its research objective is to compress, address, page and execute the full Qwen4 tensor inventory at the lowest practical storage cost while preserving the model's reasoning and task quality.
 
-The core engineering challenge is that Qwen4's sparse activation does not remove its total storage requirement. It has 35B main parameters, around 3B activated per token, around 20B PLE n-gram embedding parameters and around 2B MTP parameters. A normal Q4_K_M GGUF is documented at about 36 GB on disk and 21.9 GB resident, which is beyond the RG406V's RAM. PocketVPS therefore investigates direct execution from compressed blocks, on-demand expert/PLE reads and a bounded memory cache.
+The core engineering challenge is that Qwen4's sparse activation does not remove its total storage requirement. It has 35B main parameters, around 3.8B active parameters per token in the Hugging Face release blog (the model card rounds this to 3B), around 20.5B PLE n-gram embedding parameters and around 2B MTP parameters. A normal Q4_K_M GGUF is documented at about 36 GB on disk and 21.9 GB resident, which is beyond the RG406V's RAM. PocketVPS therefore investigates direct execution from compressed blocks, on-demand expert/PLE reads and a bounded memory cache.
 
 ## 2. Why Qwen4-35B-A3B
 
