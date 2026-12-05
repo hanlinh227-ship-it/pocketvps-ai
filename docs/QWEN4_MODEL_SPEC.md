@@ -15,6 +15,7 @@ The active parameter count is a compute figure, not the full storage requirement
 
 | Property | Official model specification |
 |---|---:|
+| Model type | Causal language model with vision encoder |
 | Main language-model parameters | 35B |
 | Activated main parameters per token | about 3B |
 | Per-layer n-gram embedding (PLE) | about 20B |
