@@ -32,6 +32,8 @@ This document records the latest project progress recovered from the 2026-12-05 
 | V21 | 3.7681% coverage (2,141,151,907 / 56,823,261,843); 1,466 tensors; 0 reported batch errors | Automated download/compress/verify/address-map loop was operating |
 | V22 parallel pipeline | 14.2448% (8.094B / 56.823B); 4/40 inference layers; independent Rust audit 147.85M elements | Parallel coverage and partial inference progressed |
 | Later QSA/GDN/PLE tests | QSA and GDN small-sequence tests reported zero difference; PLE address lookup matched on the tested prompt | These components passed specific reference comparisons, not full-model validation |
+| Later LCQPK12/LCQEX18 checkpoint | 22.98% coverage and 13/40 layers; a historical MATBATCH 2 failure was reported at input_mix_weight_down.weight | Intermediate checkpoint; the failure must be re-tested, not assumed resolved |
+| Subsequent progress reports | 26.15% / 17 layers, followed by 26.59% / 18 layers | Progression reported in later working messages |
 | 36-token prompt test | Layer 0 prefill succeeded; router reported 104 selections / 102 unique experts / 114 weight regions; 576 PLE addresses were resolved; Rust batch split 32 + remainder | One prompt traversed the first layer’s tested pipeline |
 | Latest reported checkpoint | 26.59% coverage; 18/40 forward layers; 5.39 GB available RAM | Most recent recovered progress snapshot |
 
