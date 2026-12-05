@@ -1,0 +1,32 @@
+# Model weights and local model artifacts
+*.gguf
+*.ggml
+*.safetensors
+*.bin
+*.pt
+*.pth
+models/
+weights/
+
+# Local runtime state
+.env
+.env.*
+!.env.example
+*.log
+logs/
+data/
+cache/
+*.sqlite
+*.db
+
+# Build output
+/target/
+/dist/
+build/
+.gradle/
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
