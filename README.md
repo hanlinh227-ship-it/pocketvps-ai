@@ -98,7 +98,7 @@ The isolated early expert-matrix test used 2,097,152 parameters: 4-bit reduced 4
 ## Non-negotiable constraints
 
 - Qwen4-35B-A3B is the only model target.
-- No MiniCPM, Qwen3, SmolLM or other smaller-model fallback.
+- No smaller-model fallback or alternate model family.
 - Preserve the complete tensor, PLE and 256-expert inventory; page data rather than deleting inactive regions.
 - Rootless Android / locked bootloader operation is the target.
 - No unsupported overclocking or bypassing thermal protection.
