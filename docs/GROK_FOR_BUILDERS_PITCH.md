@@ -77,6 +77,52 @@ These results show the storage/error trade-off for that test matrix only. They d
 
 A separate V20 partial forward report recorded a maximum tested layer error of 0.883% and 48.06% weight reduction in that tested scope. These two experiments use different scopes and must not be combined into one metric.
 
+### 4.4 Ultra-low-bit target and research hypotheses
+
+The current source inventory contains N = 56,823,261,843 logical elements. The ideal packed payload at average b bits per element is:
+
+\[
+S_{\mathrm{raw}}=\frac{Nb}{8}.
+\]
+
+| Average rate target | Ideal raw payload |
+|---:|---:|
+| 0.5 bit/element | 3.55 GB |
+| 1.0 bit/element | 7.10 GB |
+| 1.58 bits/element | 11.22 GB |
+| 2.0 bits/element | 14.21 GB |
+| 3.0 bits/element | 21.31 GB |
+| 4.0 bits/element | 28.41 GB |
+
+These are arithmetic lower-bound targets before scales, codebooks, indexes, residuals, alignment, PLE metadata and high-precision tensors. They are not achieved PocketVPS compression results. Sub-bit average coding requires exploitable structure; arbitrary weights cannot be represented losslessly at arbitrary rates.
+
+The effective rate to optimize is:
+
+\[
+b_{\mathrm{eff}}=
+\frac{8(S_{\mathrm{payload}}+S_{\mathrm{metadata}}+S_{\mathrm{residual}})}{N}.
+\]
+
+The constrained objective is to minimize b_eff while keeping full logical coverage, reference-quality task behavior, peak memory and token latency within declared limits.
+
+Candidate research to test against the BF16 Qwen4 reference:
+1. Activation-weighted block reconstruction, minimizing the effect of quantization on XW rather than weight-only MSE.
+2. Adaptive scalar/vector codebooks with per-block metadata and optional high-precision outlier residuals.
+3. Structured orthogonal rotations or low-rank-plus-residual representations, retained only if the measured total rate and ARM execution improve.
+4. Independently indexed entropy-coded blocks so PLE and expert regions remain randomly addressable.
+5. Sensitivity-aware mixed precision across experts, PLE, recurrent-state tensors, routers and gated residuals.
+6. Optional same-architecture Qwen4 calibration/recovery training only if inference-only quantization cannot meet the quality gate. This is not a smaller student-model replacement and is not yet a trained result.
+
+For a block B, a candidate objective is:
+
+\[
+D_B=\frac{1}{n}\|X_B(W_B-\hat W_B)\|_F^2,
+\qquad
+J_B=D_B+\lambda S_B+\mu t_B.
+\]
+
+The 4-bit and 6-bit expert-matrix experiments are the current low-bit evidence. The 0.5–3-bit rates remain research targets, not demonstrated LCQPK12/LCQEX18 capabilities.
+
 ## 5. Qwen4-specific execution design
 
 ### 5.1 Tensor inventory and address map
