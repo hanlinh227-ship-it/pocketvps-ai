@@ -63,7 +63,7 @@ The 40-layer stack repeats ten times:
 - The indexer selects up to 512 blocks (about 2,048 tokens), plus the current partial block.
 - Only QSA layers require the attention KV cache in the hybrid architecture described by the maintainers.
 
-PocketVPS has a small-sequence test where full attention and the grouped QSA path matched with zero observed error. This is a unit-test result, not proof of full 1M-context equivalence.
+PocketVPS has a small-sequence test where full attention and the grouped QSA path matched with zero observed error. This is a unit-test result, not proof of full 1M-context equivalence. vLLM reports that Qwen4 is trained for an NVFP4 KV cache, about 3.6× smaller than BF16 on supported NVIDIA backends; that GPU-specific format is not assumed to run on the RG406V T820 and must not be copied as a mobile capability.
 
 ### Mixture of Experts (MoE)
 
