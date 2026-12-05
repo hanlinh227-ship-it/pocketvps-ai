@@ -141,7 +141,7 @@ The QSA path groups tokens in blocks of four and selects up to 512 blocks, about
 
 ### 5.4 PLE
 
-The 20B PLE table is a central storage challenge. The 36-token project test resolved 576 PLE addresses and matched the reference lookup. Full-table address coverage, paging correctness and sustained flash performance remain open.
+The 20.5B PLE table is a central storage challenge. The 36-token project test resolved 576 PLE addresses and matched the reference lookup. Full-table address coverage, paging correctness and sustained flash performance remain open.
 
 ### 5.5 Full generation
 
