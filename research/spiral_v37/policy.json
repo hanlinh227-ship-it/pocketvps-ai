@@ -1,0 +1,89 @@
+{
+  "version": "V37",
+  "name": "Bounded evolution and ephemeral evidence",
+  "parent": "V36",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_total_bytes": 1000000000,
+  "tile_budget_bytes": 900000000,
+  "global_overhead_budget_bytes": 100000000,
+  "target_total_bits_per_element": 0.14078741241753462,
+  "target_tile_bits_per_element": 0.12670867117578116,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "archive_allocation_proposal": {
+    "weight_tiles": 900000000,
+    "other_required": 99000000,
+    "update_arena": 1000000,
+    "actual_model_budget_verified": false
+  },
+  "exact_codec_choice": "retain_v36_family",
+  "max_raw_tile_bytes": 262144,
+  "maximum_table_group_tiles": 8,
+  "planned_global_index_bytes_per_tile": 16,
+  "training": {
+    "base_immutable": true,
+    "new_revision_not_original_bitwise_equal": true,
+    "max_adapter_rank": 4,
+    "max_reference_slot_bytes": 8388608,
+    "example_reserved_arena_bytes": 1000000,
+    "update_growth": "fixed_file_or_reject",
+    "production_enabled": false
+  },
+  "evidence_lane": {
+    "allowed_hosts": [
+      "en.wikipedia.org",
+      "vi.wikipedia.org"
+    ],
+    "explicit_public_title_only": true,
+    "max_response_bytes": 262144,
+    "max_source_chars": 4000,
+    "max_evidence_tokens": 256,
+    "default_evidence_tokens": 192,
+    "context_limit": 1024,
+    "default_completion_reserve": 96,
+    "persistent_article_cache_bytes": 0,
+    "auto_fetch": false,
+    "cloud_inference": false,
+    "production_enabled": false
+  },
+  "observations": {
+    "unit_tests_passed": 9,
+    "exact_words": 1441792,
+    "exact_wrong_words": 0,
+    "exact_bpp": 10.583773526278408,
+    "centered_saving_pct": 0.0,
+    "arena_bytes": 8332,
+    "adapter_bytes": 429,
+    "adapter_generations": 3,
+    "heldout_synthetic_mse_before": 0.0008281890768557787,
+    "heldout_synthetic_mse_after": 5.12199727076279e-10,
+    "oversize_rejected": true,
+    "public_fetch_succeeded": true,
+    "prompt_tokens": 278,
+    "evidence_tokens": 192,
+    "target_met": false,
+    "full_model_verified": false,
+    "native_verified": false
+  },
+  "next": "Study exact conditional redundancy and deterministic predictors; preserve V36 best measured rate. Integrate fixed budget adapter/evidence only after full base-model parity and actual archive/memory admission."
+}
