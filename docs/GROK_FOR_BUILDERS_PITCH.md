@@ -20,7 +20,7 @@ The official Qwen release notice is dated 2026-12-04. Qwen4-35B-A3B is a causal 
 
 - 40 layers arranged as ten repeats of three Gated DeltaNet (GDN) layers followed by one Qwen Sparse Attention (QSA) layer.
 - 256 routed MoE experts, with top-8 routed experts and one shared expert selected per token.
-- PLE n-gram embedding table of about 20B parameters.
+- PLE n-gram embedding table of about 20.5B parameters.
 - Four gated residual branches with rank-256 gates.
 - 248,320 padded token vocabulary.
 - Native 1,048,576-token context window.
