@@ -1,154 +1,152 @@
-# LCQE: Low-Memory Compressed Execution Design
+# LCQE — Qwen4-35B-A3B Compressed Forward Engine
 
-**Status:** proposed experimental backend design. The public repository currently ships a llama.cpp gateway integration and quantization tools; it does not yet ship a complete LCQE inference kernel. This document defines how the custom Rust execution path should be built and validated.
+## 1. Purpose
 
-## 1. Why a second execution path?
+LCQE is the project's Rust execution path for reading Qwen4-35B-A3B weights from compressed storage and executing the model on RG406V without expanding the complete model into RAM.
 
-llama.cpp is the reference backend for supported GGUF models. A custom Rust LCQE path is justified only when it provides a measurable advantage for constrained ARM64 devices, such as direct compressed-block reads, lower peak memory, or a better cache policy.
+Rust is used for deterministic address handling, block reads, integrity checks, cache management and kernels. Rust itself does not make a model smaller; the compression codec and tensor precision determine storage reduction.
 
-The custom path must not bypass model-format correctness or replace a known-good backend before numerical parity is demonstrated.
+## 2. Qwen4 execution topology
 
-## 2. Data structures
-
-Each model has a versioned manifest containing:
-- stable tensor ID and original tensor name;
-- layer index and tensor role;
-- logical shape and logical element count;
-- storage shard, byte offset and encoded byte length;
-- quantization type, block/group size, scale and zero-point locations;
-- expert ID and router mapping where applicable;
-- checksum for each storage block;
-- tokenizer/configuration/model revision and licence metadata.
-
-The index is separate from the tensor payload so the runtime can locate a block without scanning the entire file.
-
-## 3. Blocked storage and on-demand reads
-
-Partition each tensor into independently addressable blocks. The block reader uses bounded file reads or memory mapping; it does not require the full model to be resident in RAM.
-
-For a tensor partitioned along its input dimension:
+The model has 40 layers arranged as ten repeats of:
 
 \[
-Y=XW\approx\sum_{k=1}^{K}X_{[:,I_k]}\hat W_{[I_k,:]}.
+(GDN+MoE)\times3 + (QSA+MoE)\times1.
 \]
 
-For a group-wise encoded weight:
+Each token traverses:
+1. tokenizer and embedding;
+2. PLE n-gram lookup at the relevant layer;
+3. four-branch gated residual operations;
+4. GDN recurrent or QSA sparse-attention operation;
+5. MoE router;
+6. top-8 routed expert blocks plus the shared expert;
+7. residual update and next layer.
+
+All 256 expert IDs and the complete PLE table remain represented even when only a subset is resident.
+
+## 3. Addressed compressed storage
+
+The recovered source inventory contains 1,466 tensors and 56,823,261,843 logical elements.
+
+Every storage entry must include:
+- stable source tensor ID;
+- logical shape and element count;
+- layer and tensor role;
+- expert ID when applicable;
+- compressed shard and byte offset;
+- block length and logical element range;
+- codec profile/version;
+- scales/zero-points or other decoder metadata;
+- integrity hash.
+
+LCQPK12 and LCQEX18 are the internal profile names. Their exact byte-level specification must be extracted from the active encoder/decoder source; this document does not invent their packing format.
+
+## 4. Direct compressed matrix operations
+
+For a matrix split into K input blocks:
 
 \[
-\hat W_{ij}=s_{g(i,j)}(q_{ij}-z_{g(i,j)}).
+Y = XW \approx \sum_{k=1}^{K}X_{[:,I_k]}\hat W_{[I_k,:]}.
 \]
 
-The kernel should fuse block decode/dequantization with the matrix-vector or matrix-matrix operation where possible:
+The execution path should:
+1. resolve the logical block address;
+2. read only the required compressed bytes;
+3. validate the block checksum;
+4. decode into a bounded tile or fuse dequantization into the kernel;
+5. multiply and accumulate in the chosen reference accumulator precision;
+6. release the block when no kernel holds a reference;
+7. record read, decode and compute latency.
 
-\[
-Y_{mn}\approx
-\sum_k\sum_{i\in I_k}
-X_{mi}\,s_{g(i,n)}(q_{in}-z_{g(i,n)}).
-\]
+Do not materialize the full tensor or full model in RAM.
 
-Accumulate partial sums in a numerically safe accumulator (typically FP32 for the reference implementation), then apply the layer's remaining operations in the model-defined order.
+## 5. MoE expert paging
 
-## 4. Forward-pass stages
+For each token:
+- evaluate the router using the reference-compatible computation;
+- select top-8 routed expert IDs;
+- include the shared expert;
+- resolve the corresponding expert weight regions;
+- page only the required blocks into the hot cache;
+- execute expert projections;
+- preserve router order and expert identity.
 
-1. Load model metadata, tokenizer and tensor index.
-2. Validate file and block hashes.
-3. Prepare input embeddings and attention/KV state.
-4. Resolve the current layer's required tensor blocks.
-5. Read blocks into the bounded hot cache.
-6. Decode scales and quantized values on demand.
-7. Execute prefill GEMM or decode GEMV kernels.
-8. Accumulate partial outputs and apply bias, normalization, activation and residual operations in the correct order.
-9. For MoE layers, evaluate the router, select top-k expert IDs, and page only those expert blocks.
-10. Write output activations and continue to the next layer.
-11. Release unreferenced blocks and update cache/latency metrics.
+The cache may evict an unreferenced expert block, but the model index must retain all 256 experts.
 
-The exact tensor order, rotary embedding, normalization, attention layout, gated activation, expert combination and residual semantics are architecture-specific. Unknown operators must fail closed rather than be skipped.
+## 6. GDN recurrent state
 
-## 5. Prefill versus decode
+The GDN path carries a recurrent state across tokens. The state update order, precision and reset semantics must match the reference model. Short tests reported zero observed difference between the sequence and custom recurrent-cache paths; full 40-layer propagation remains unverified.
 
-- **Prefill:** processes multiple prompt tokens. Larger GEMM tiles and batched reads can improve arithmetic intensity.
-- **Decode:** usually processes one new token at a time. Weight movement and cache misses can dominate; reduce unnecessary reads and reuse hot blocks.
-- **Long context:** KV-cache memory may dominate even after weight quantization. KV precision and context length are separate controls.
+## 7. QSA grouped sparse attention
 
-## 6. Hot-block cache
+QSA uses four-token micro-blocks and an indexer that selects up to 512 blocks (about 2,048 tokens), plus the current partial block.
 
-Use a bounded cache with:
-- configurable byte budget (an initial 64 MiB experiment is a starting point, not a universal optimum);
-- reference counts to prevent eviction while a kernel uses a block;
-- checksum validation on first load;
-- LRU or frequency-aware eviction;
-- read-ahead only when resource headroom and observed access patterns justify it;
-- counters for hit rate, miss rate, bytes read, decode time and page-in latency.
+The custom path must match:
+- block construction and boundary handling;
+- indexer scores and selected block IDs;
+- query/key/value projection order;
+- selected-token ordering;
+- attention masking and softmax;
+- QSA KV-cache update and eviction.
 
-The cache invariant is
+Short eight-token tests reported zero observed difference from the reference full-attention path. This does not establish long-context or full-model parity.
 
-\[
-M_{\mathrm{hot}}\le M_{\mathrm{cache-budget}}.
-\]
+## 8. PLE n-gram addressing
 
-For an MoE model, expert IDs remain in the manifest even when their blocks are not resident. A cache miss loads the expert from local storage; it never deletes or renumbers the expert.
+The 36-token project test resolved 576 PLE addresses and matched the reference lookup. The production path still needs:
+- full PLE address coverage;
+- collision and hash-boundary tests;
+- on-demand storage reads;
+- cache consistency across layer 2 and subsequent tokens;
+- long-sequence and multi-turn tests.
 
-## 7. Memory and I/O budget
+## 9. Forward completion requirements
 
-Peak memory should be estimated as
+The latest recovered state is 18/40 layers. The remaining path must complete:
+- all remaining GDN/QSA and MoE layers;
+- final normalization;
+- LM head;
+- full logits;
+- sampling;
+- stop/EOS handling;
+- streaming;
+- complete generation with no artificial output-token cap (n_predict=-1, reasoning_budget=-1).
 
-\[
-M_{\mathrm{peak}}=
-M_{\mathrm{hot}}+M_{\mathrm{activations}}+
-M_{\mathrm{KV}}+M_{\mathrm{accumulators}}+
-M_{\mathrm{runtime}}+M_{\mathrm{reserve}}.
-\]
+MTP speculative decoding is optional and must come after correct base generation.
 
-A page-in time estimate is
+## 10. Current verification boundary
 
-\[
-t_{\mathrm{page}}\approx
-\frac{S_{\mathrm{block}}}{BW_{\mathrm{storage}}}
-+t_{\mathrm{decode}}+t_{\mathrm{kernel}}.
-\]
+Verified in limited scopes:
+- all 1,466 tensor names and logical addresses mapped;
+- direct compressed reads, matrix multiplication, integrity checks and on-demand loading exercised;
+- V20 partial forward test: 4/40 layers, 96/96 expert selections matched, max tested layer error 0.883%;
+- QSA and GDN short tests reported zero observed difference;
+- PLE lookup matched for the tested 36-token prompt.
 
-The system must benchmark flash bandwidth and page-in stalls. Memory mapping reduces copies in some environments but does not make storage reads free.
+Latest reported progress:
+- 26.59% coverage;
+- 18/40 forward layers;
+- 5.39 GB available RAM.
 
-## 8. Correctness and coverage gates
+Not verified:
+- 100% compressed coverage;
+- full 40-layer forward;
+- final norm/LM head/logits;
+- end-to-end text generation;
+- whole-model reasoning parity;
+- sustained RG406V device validation.
 
-- Every source tensor has a stable logical ID.
-- Every source element is represented by an encoded block or documented factorization.
-- Every MoE expert and router mapping is preserved.
-- Every block has a validated byte range and checksum.
-- Every unsupported tensor type is reported as unsupported.
-- Every forward operator has a reference comparison against llama.cpp or the source framework.
+## 11. Kernel acceptance tests
 
-Layer parity error:
+For every supported tensor class and layer:
+- compare source and decoded blocks;
+- compare reference and LCQE matrix outputs;
+- report max/mean/RMS error;
+- compare layer output and logits;
+- test batch boundaries and non-multiple tails;
+- test block eviction while references are held;
+- test corrupted and truncated blocks;
+- test interrupted reads and checkpoint recovery.
 
-\[
-e_l=
-\frac{\|Y_l^{\mathrm{ref}}-Y_l^{\mathrm{LCQE}}\|_2}
-{\|Y_l^{\mathrm{ref}}\|_2+\epsilon}.
-\]
-
-Record maximum, mean and percentile errors across calibration and held-out inputs. Then compare end-to-end logits, perplexity and task scores. Structural coverage alone does not establish numerical equivalence.
-
-## 9. Rust module boundaries
-
-Suggested crate modules:
-- manifest: parse and validate model metadata;
-- storage: safe block reads, mmap and shard access;
-- integrity: checksums and byte-range validation;
-- quant: supported quant formats and scale decoding;
-- kernels: ARM64 GEMV/GEMM and fused dequantization;
-- cache: bounded hot-block and expert cache;
-- scheduler: prefetch and resource admission;
-- parity: golden tests against the reference backend;
-- metrics: memory, latency, throughput and thermal telemetry.
-
-## 10. Rollout policy
-
-1. Start with one architecture and a tiny test model.
-2. Validate manifest coverage and block decoding.
-3. Compare each layer against the reference backend.
-4. Add prefill and decode kernels separately.
-5. Add MoE routing and expert paging only after dense layers pass.
-6. Run sustained tests on Android ARM64.
-7. Keep llama.cpp as fallback until the custom path passes all release gates.
-
-Do not claim a model is fully supported because some layers execute. Report exact tensor, layer, operator and expert coverage.
+A successful block read is not a successful layer. A successful layer is not a successful model generation.
