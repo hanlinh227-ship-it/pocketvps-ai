@@ -39,6 +39,7 @@ See:
 - [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md)
 - [Real-world research and working implementations](docs/REAL_WORLD_RESEARCH.md)
 - [Knowledge distillation research](docs/KNOWLEDGE_DISTILLATION.md)
+- [Distillation experiments and run instructions](research/distillation/README.md)
 - [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
 - [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
 - [LCQE compressed execution engine](docs/LCQE_EXECUTION_ENGINE.md)
