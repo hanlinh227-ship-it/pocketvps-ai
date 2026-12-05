@@ -1,167 +1,117 @@
-# PocketVPS AI
+# Qwen4-35B-A3B on RG406V — PocketVPS AI
 
-**Local AI. Any Device. Your Own VPS.**
+**One target model. One target device. One engineering objective.**
 
-PocketVPS AI is an open-source engineering project exploring how to run useful local AI agents on phones and ordinary computers. It combines adaptive model compression, local inference, resource-aware scheduling and a self-hosted API.
+PocketVPS AI is the project to make the full open-weight **Qwen4-35B-A3B** operate as a local AI VPS on the **Anbernic RG406V (Unisoc T820, Android 13, 8 GB RAM)**.
 
-> **Project status: early-stage prototype.** The mathematical design, documentation, memory planner, tensor-coverage audit and first Rust gateway are in the repository. The full quantization engine, Android foreground service, custom LCQE kernels and RG406V end-to-end validation are still under development. No production-ready mobile VPS is claimed.
+We are not replacing Qwen4 with a smaller model. We are researching how far its complete weight inventory can be compressed, indexed, paged and executed directly from compressed storage while preserving Qwen4's reasoning and task quality.
 
-## Core idea
+> **Current status (2026-12-05):** 26.59% of the 56,823,261,843 logical source elements are reported covered; partial forward execution has reached 18/40 layers. The full 40-layer forward pass and end-to-end token generation are not yet complete. This is an active research prototype, not a finished VPS.
 
-Turn a supported phone or everyday PC into a local-first AI node that can:
-- run compact language models on-device where hardware permits;
-- compress supported model weights with measured quality loss;
-- preserve every logical tensor and MoE expert mapping in the full-coverage profile;
-- load model chunks or experts on demand when the complete weight bank cannot fit in RAM;
-- expose local inference through an OpenAI-compatible API;
-- orchestrate bounded AI-agent tasks with explicit permissions;
-- report memory, temperature, latency, tokens/s and service health.
+## Project objective
 
-## Architecture
+Run Qwen4-35B-A3B locally on RG406V with:
+- the complete source tensor and expert inventory retained;
+- ultra-low storage representation selected by measured tensor sensitivity;
+- direct blockwise operations on compressed weights, without expanding the whole model into RAM;
+- on-demand MoE expert and PLE block loading;
+- QSA/GDN state and cache handling that matches the reference path;
+- complete final norm, LM head, logits and text generation;
+- a persistent, authenticated local API and service supervisor;
+- no paid cloud dependency and no substitute model.
 
-~~~
-Phone / PC
-  ├── Device probe
-  ├── Model store + provenance + SHA-256
-  ├── Compression planner + coverage audit
-  ├── Inference backend: llama.cpp first
-  ├── Experimental Rust LCQE / chunked execution path
-  ├── Rust local gateway
-  ├── Resource-aware multi-agent supervisor
-  ├── Deny-by-default tool sandbox
-  └── Metrics + dashboard
-       └── Local clients / authenticated LAN
-~~~
+The quality objective is **the lowest measured storage cost that passes Qwen4 reference-quality gates**. We do not call a model lossless based on compression ratio, tensor coverage or a small unit test.
 
-See the [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md) for the application-ready summary and [Real-World Research](docs/REAL_WORLD_RESEARCH.md) for an evidence-based comparison of runnable external projects, technical limitations and the PocketVPS integration plan.
+## Exact target model
 
-See:
-- [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md)
-- [Real-world research and working implementations](docs/REAL_WORLD_RESEARCH.md)
-- [Knowledge distillation research](docs/KNOWLEDGE_DISTILLATION.md)
-- [Distillation experiments and run instructions](research/distillation/README.md)
-- [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
-- [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
-- [LCQE compressed execution engine](docs/LCQE_EXECUTION_ENGINE.md)
-- [Local multi-agent orchestration](docs/AGENT_ORCHESTRATION.md)
-- [Resource-aware agent scheduler](docs/RESOURCE_SCHEDULER.md)
-- [Reproducible benchmark protocol](docs/BENCHMARK_PROTOCOL.md)
-- [Full-coverage compression pipeline](docs/COMPRESSION_PIPELINE.md)
-- [Integration and operations](docs/INTEGRATION_AND_OPERATIONS.md)
-- [RG406V reference profile](docs/RG406V_PROFILE.md)
-- [Research references](docs/REFERENCES.md)
-- [Roadmap](docs/ROADMAP.md)
+- Model ID: Qwen/Qwen4-35B-A3B
+- Official release notice: 2026-12-04
+- 35B main parameters, about 3B activated per token
+- about 20B PLE n-gram embedding parameters
+- about 2B MTP parameters
+- 40 layers; 10 repeated blocks of 3 GDN layers and 1 QSA layer
+- 256 routed experts; top-8 routed plus 1 shared expert per token
+- four gated residual branches, rank-256 gates
+- BPE vocabulary: 248,320
+- native model context: 1,048,576 tokens
 
-## Adaptive compression: quality is part of the objective
+See [Qwen4 model specification](docs/QWEN4_MODEL_SPEC.md).
 
-The project does not optimize only for the smallest file. It treats compression as a constrained rate-distortion problem:
+## Actual RG406V progress
 
-\[
-\min_{\{b_l\}}\sum_l \lambda_l N_lD_l(b_l)
-\quad\text{subject to}\quad
-S(\{b_l\})\le B_W.
-\]
+The latest recovered session snapshot is recorded in [Project State — 2026-12-05](docs/PROJECT_STATE_2026-12-05.md).
 
-Here each layer receives a precision based on measured sensitivity and distortion. The design studies group-wise quantization, activation-aware scaling, approximate second-order sensitivity, mixed-bit allocation, low-rank residuals and knowledge distillation. The repository now includes an experimental TRL GKD training wrapper and reference KL/JSD losses; no PocketVPS-trained student checkpoint or quality improvement is claimed yet.
+| Metric | Latest reported result |
+|---|---:|
+| Source tensor inventory | 1,466 |
+| Logical source elements | 56,823,261,843 |
+| Coverage | 26.59% |
+| Forward execution | 18 / 40 layers |
+| Available RAM in that run | 5.39 GB |
+| End-to-end generation | Not complete |
 
-Structural coverage and numerical quality are separate gates. The full-coverage profile requires all logical tensors and expert IDs to remain represented. A coverage report alone does not prove that decoded values or model intelligence are unchanged.
+Previously verified in limited test scopes:
+- Rust tensor/address mapping for all 1,466 tensor names.
+- Direct compressed block reads, matrix multiplication, integrity checks and on-demand loading.
+- V20 partial forward test: 4/40 layers, 96/96 expert selections matched, maximum tested layer error 0.883%, and 48.06% weight reduction in that tested scope.
+- QSA grouped-attention and GDN recurrent-state comparisons reported zero observed difference on short tests.
+- A 36-token prompt test resolved 576 PLE addresses; the lookup matched the reference in that test.
+- The same prompt test reported 102 unique experts and 114 expert weight regions; layer-0 prefill succeeded.
 
-## Repository components
+These are partial tests. They do not prove 100% model coverage, 40-layer correctness or full reasoning parity.
 
-| Path | Purpose | Status |
-|---|---|---|
-| gateway/ | Rust local API gateway; forwards non-streaming model and chat requests | Prototype |
-| tools/gguf_quantize.py | llama.cpp GGUF + imatrix quantization wrapper | Implemented; not device-validated |
-| tools/compression_planner.py | Weight/KV memory estimator and mixed-bit planner | Implemented reference tool |
-| tools/coverage_audit.py | Logical tensor and expert mapping audit | Implemented reference tool |
-| research/distillation/generate_teacher_data.py | Local-first teacher response collection with provenance | Implemented; requires a running compatible teacher endpoint |
-| research/distillation/train_sequence_kd.py | Sequence-level SFT on teacher text | Experimental; no trained checkpoint yet |
-| research/distillation/train_gkd.py | TRL on-policy/token-level GKD wrapper | Experimental; requires matching tokenizers |
-| research/distillation/losses.py | Masked KL, reverse-KL and generalized-JSD losses | Implemented reference functions |
-| docs/ | Math, pipeline, integration, device and security specifications | Available |
-| tests/ | Unit tests for planner, coverage, quantization and distillation losses | Added; run locally before release |
-| examples/ | Example manifests and device profile | Illustrative only |
+## Compression and execution research
 
-## Quick start: planner and coverage tools
+The project’s current internal codec names are **LCQPK12** and **LCQEX18**. Rust/LCQE work targets direct blockwise execution from compressed weights. The public byte-level codec specification still needs to be extracted from the active encoder/decoder implementation; see [LCQPK12 / LCQEX18 status](docs/LCQPK12_LCQEX18_STATUS.md). We do not guess the format layout.
 
-From the repository root:
+Key research:
+- activation/importance-aware mixed precision;
+- 4-bit and 6-bit expert-matrix experiments;
+- preserving quality-sensitive Qwen4 tensors at higher precision;
+- PLE block indexing and on-demand reads;
+- MoE expert paging with all 256 expert IDs retained;
+- QSA grouped attention and GDN recurrent-state correctness;
+- direct compressed-weight matrix operations;
+- memory-mapped storage, bounded LRU/hot-block cache and checkpoint/resume.
 
-~~~
-python -m unittest discover -s tests -v
-~~~
+The isolated early expert-matrix test used 2,097,152 parameters: 4-bit reduced 4.194 MB BF16 to 1.115 MB (73.41%) with 9.76–9.84% output matmul error; 6-bit used 1.640 MB with 2.85–2.88% error. These figures are not whole-model quality results.
 
-Estimate a model's memory (example dimensions only):
+## Repository map
 
-~~~
-python tools/compression_planner.py estimate --params 1700000000 --bits 4 --group-size 128 --layers 28 --context 2048 --kv-heads 8 --head-dim 128 --kv-bytes 2 --runtime-mib 512 --reserve-mib 512 --available-mib 4700
-~~~
+| Path | Purpose |
+|---|---|
+| docs/QWEN4_MODEL_SPEC.md | Official Qwen4 architecture and implications for RG406V |
+| docs/PROJECT_STATE_2026-12-05.md | Recovered project progress and verified/unverified boundaries |
+| docs/LCQPK12_LCQEX18_STATUS.md | Current codec evidence and missing reproducibility details |
+| docs/MATHEMATICAL_DESIGN.md | Compression, distortion, coverage and memory equations |
+| docs/COMPRESSION_PIPELINE.md | Qwen4-specific full-coverage compression workflow |
+| docs/LCQE_EXECUTION_ENGINE.md | Qwen4 forward execution, QSA/GDN/PLE/MoE and paging |
+| docs/RG406V_PROFILE.md | Hardware and rootless Android constraints |
+| docs/INTEGRATION_AND_OPERATIONS.md | On-device services, API, scheduling and recovery |
+| docs/BENCHMARK_PROTOCOL.md | BF16 parity, task quality, latency and thermal tests |
+| docs/GROK_FOR_BUILDERS_PITCH.md | Technical brief for xAI |
 
-Quantize a supported high-precision GGUF with a local calibration corpus (build the matching llama.cpp tools first):
+## Non-negotiable constraints
 
-~~~
-python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --calibration ./private-calibration/calibration.txt --quant-type Q4_K_M --llama-imatrix ./build/bin/llama-imatrix --llama-quantize ./build/bin/llama-quantize --max-buffer-size-mib 256
-~~~
+- Qwen4-35B-A3B is the only model target.
+- No MiniCPM, Qwen3, SmolLM or other smaller-model fallback.
+- Preserve the complete tensor, PLE and 256-expert inventory; page data rather than deleting inactive regions.
+- Rootless Android / locked bootloader operation is the target.
+- No unsupported overclocking or bypassing thermal protection.
+- No paid cloud requirement.
+- Generation policy: n_predict=-1 and reasoning_budget=-1; device memory still bounds feasible context and runtime state.
+- Report verified results separately from proposals and unfinished work.
 
-The wrapper records hashes and size reduction, but the result must still pass coverage and held-out quality tests.
+## xAI / Grok for Builders
 
-Audit that an encoded manifest represents every source tensor:
+Start with the [Qwen4-35B-A3B technical brief](docs/GROK_FOR_BUILDERS_PITCH.md), which includes the model architecture, RG406V progress, custom compression work, benchmark plan and open engineering questions.
 
-~~~
-python tools/coverage_audit.py examples/source_manifest.example.json examples/coverage_manifest.example.json
-~~~
+## Primary references
 
-The mixed-bit planner requires measured per-layer distortion curves. The values in examples/quantization_profile.example.json are placeholders for demonstrating the schema and must not be used as research results.
-
-## Run the local gateway
-
-The gateway expects a local inference backend that implements llama.cpp's OpenAI-compatible endpoints.
-
-PowerShell:
-
-~~~
-$env:POCKETVPS_BACKEND_URL = "http://127.0.0.1:8080"
-$env:POCKETVPS_BIND = "127.0.0.1:8787"
-cargo run --manifest-path gateway/Cargo.toml
-~~~
-
-Start a compatible backend separately, for example:
-
-~~~
-llama-server -m ./models/model.gguf --host 127.0.0.1 --port 8080 -c 2048
-~~~
-
-Check gateway state:
-- GET http://127.0.0.1:8787/health — gateway process status.
-- GET http://127.0.0.1:8787/readyz — checks the backend health endpoint.
-- GET http://127.0.0.1:8787/v1/models — forwards model listing.
-- POST http://127.0.0.1:8787/v1/chat/completions — forwards non-streaming chat requests.
-
-Default binding is loopback. A non-loopback bind is refused unless POCKETVPS_API_KEY is set. Streaming is not implemented in this gateway version. See [operations and security](docs/INTEGRATION_AND_OPERATIONS.md).
-
-## Target hardware
-
-The initial reference target includes Android ARM64 handhelds and phones, Linux PCs and Windows PCs. The Anbernic RG406V profile is documented separately. Hardware feasibility must be measured against real available RAM, flash bandwidth, thermal limits and Android process lifecycle.
-
-A sparse MoE model's active-parameter count is not its total storage requirement. A 35B-parameter model at 4-bit needs approximately 17.5 GB of raw weight payload before metadata even if only 3B parameters are active for a token. On constrained devices this requires paging/offload or a smaller model, and paging may limit interactive speed.
-
-## Safety and privacy
-
-- Local-first by default; no paid cloud runtime is required by the architecture.
-- No automatic trading or financial execution.
-- No root, bootloader unlock, firmware modification or unsupported overclocking requirement.
-- No unrestricted shell or filesystem agent tools by default.
-- No secrets, personal data, logs, device IDs or model weights in Git.
-- Do not expose an unauthenticated inference endpoint to a LAN or the public internet.
-- Respect model, tokenizer, dataset and third-party runtime licences.
-
-## Roadmap
-
-See [docs/ROADMAP.md](docs/ROADMAP.md). The next engineering milestones are a reproducible GGUF quantization wrapper, a backend parity test, an Android ARM64 service prototype, and sustained RG406V benchmarks.
-
-## Contributing
-
-Issues and pull requests are welcome. Provide exact device/runtime/model versions, sanitized logs, reproducible commands and measured results. Read [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Licence
-
-Project code is MIT-licensed. Model weights, datasets and third-party runtimes retain their own licences.
+- Official Qwen4: https://github.com/QwenLM/Qwen4
+- Official model: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4 architecture / deployment notes: https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b
+- Qwen4 GGUF quantized reference: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- llama.cpp Android build: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+- llama.cpp quantization: https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
+- llama.cpp importance matrix: https://github.com/ggml-org/llama.cpp/tree/master/tools/imatrix
