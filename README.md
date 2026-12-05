@@ -89,6 +89,10 @@ The isolated early expert-matrix test used 2,097,152 parameters: 4-bit reduced 4
 | docs/RG406V_PROFILE.md | Hardware and rootless Android constraints |
 | docs/INTEGRATION_AND_OPERATIONS.md | On-device services, API, scheduling and recovery |
 | docs/BENCHMARK_PROTOCOL.md | BF16 parity, task quality, latency and thermal tests |
+| docs/REAL_WORLD_RESEARCH.md | Qwen4-specific public research and GGUF baseline |
+| docs/ROADMAP.md | Completion milestones and release gates |
+| docs/ARCHITECTURE.md | RG406V system architecture |
+| docs/REFERENCES.md | Official Qwen4 and llama.cpp sources |
 | docs/GROK_FOR_BUILDERS_PITCH.md | Technical brief for xAI |
 
 ## Non-negotiable constraints
