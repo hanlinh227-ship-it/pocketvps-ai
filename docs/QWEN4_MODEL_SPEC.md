@@ -7,7 +7,7 @@
 
 ## 1. Why this exact model
 
-Qwen4-35B-A3B is the open-weight Qwen4 model selected for the PocketVPS RG406V research. It has approximately 35B main-model parameters with approximately 3B activated per token, plus a large per-layer n-gram embedding table and an optional MTP head.
+Qwen4-35B-A3B is the open-weight Qwen4 model selected for the PocketVPS RG406V research. It has approximately 35B main-model parameters, about 20.5B PLE n-gram embedding parameters and an approximately 2B MTP head. Public descriptions differ on the active-parameter figure: the model card rounds it to about 3B, while the Hugging Face release blog reports about 3.8B. Use 3.8B as the conservative planning figure until the exact released config is independently parsed.
 
 The active parameter count is a compute figure, not the full storage requirement. The complete model inventory must remain available if the goal is to preserve the full model.
 
