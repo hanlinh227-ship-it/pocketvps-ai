@@ -85,6 +85,7 @@ The working sessions reported:
 
 - 100% compressed coverage of all 56,823,261,843 logical elements.
 - Reproducible byte-level public specification for LCQPK12 and LCQEX18.
+- Publication of the active RG406V LCQE encoder/kernel source as a reproducible public build.
 - Full 40/40 forward execution.
 - Final normalization, LM head and full logits path.
 - Sampling, stop/EOS handling and complete text generation.
