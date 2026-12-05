@@ -124,3 +124,7 @@ Start with the [Qwen4-35B-A3B technical brief](docs/GROK_FOR_BUILDERS_PITCH.md),
 ## Focused research record for xAI
 
 [Qwen4 ultra-low-bit research and execution record](docs/QWEN4_ULTRA_LOW_BIT_RESEARCH.md) consolidates the LCQE V19–V22 history, LCQPK12/LCQEX18 evidence, actual-rate optimization, full-model quality gates and RG406V execution design. This is the active Qwen4-only research track; earlier generic student-model examples are not the target.
+
+## SpiralDrive V34 — exact-residual research (2026-12-06)
+
+**Read the [V34 research contract](research/spiral_v34/DESIGN.md) before continuing compression research.** The 1 GB complete-archive target requires 0.1407874 bits/logical element including side information. V34 requires exact original word reconstruction. [Policy](research/spiral_v34/policy.json) and [reference codec](research/spiral_v34/convective_codec_v34.py) are isolated experiments, not production. Six real BF16 sample tiles passed exact recovery at 11.42333 effective bpp; the 1 GB target was not met. The active coverage writer and inference gate are unchanged. Do not interpret historical snapshots above as current telemetry.

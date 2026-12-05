@@ -1,0 +1,58 @@
+{
+  "version": "V34",
+  "name": "Convective Residual Flow",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "dtypes": {
+    "BF16": 56823261808,
+    "I64": 35
+  },
+  "source_bytes": 113646523896,
+  "target_total_bytes": 1000000000,
+  "tile_budget_bytes": 900000000,
+  "global_overhead_budget_bytes": 100000000,
+  "target_total_bits_per_element": 0.14078741241753462,
+  "target_tile_bits_per_element": 0.12670867117578116,
+  "group_budgets": {
+    "routed_moe": 400000000,
+    "ple_ngram": 250000000,
+    "other": 250000000
+  },
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "tile": {
+    "max_raw_bytes": 262144,
+    "header_bytes": 52,
+    "planned_index_bytes": 16,
+    "max_bf16_fp32_tile_bytes": 524288
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "sample_evidence": {
+    "tested_elements": 786432,
+    "serialized_bytes_with_index": 1122959,
+    "effective_bpp": 11.423329671223959,
+    "wrong_words": 0,
+    "unit_tests_passed": 6,
+    "target_met": false,
+    "full_model_verified": false,
+    "native_verified": false
+  },
+  "next": "Stratified conditional entropy and cross-expert exact predictor+residual comparisons; reject unless actual total bytes improve with exact source equality."
+}
