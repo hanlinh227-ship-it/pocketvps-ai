@@ -1,7 +1,14 @@
-# Calibration Data
+# Qwen4-35B-A3B Calibration Data
 
-Place only public, synthetic or explicitly approved calibration text in this directory. Do not commit private conversations, customer data, account details, API keys or personal files.
+Calibration data is used to measure activation/importance statistics for Qwen4-35B-A3B compression. It must reflect the intended RG406V workloads.
 
-A calibration corpus should be representative of intended workloads and versioned by a cryptographic hash. Keep calibration, validation and held-out test sets separate. Record language, task mix, token count, licence and preprocessing steps.
+Recommended coverage:
+- Vietnamese instruction and reasoning prompts;
+- English instruction and reasoning prompts;
+- mathematics and code;
+- multi-step tool-planning prompts;
+- realistic prompt lengths for the target device.
 
-The example repository intentionally contains no calibration corpus. Users should supply a local corpus that they have rights to use.
+Keep calibration, validation and held-out test sets separate. Record corpus licence, preprocessing, language/task mix, token count and SHA-256 hash.
+
+Never commit private conversations, customer data, account details, API keys or personal files. The repository intentionally contains no real calibration corpus; provide an approved local corpus when running the calibration process.
