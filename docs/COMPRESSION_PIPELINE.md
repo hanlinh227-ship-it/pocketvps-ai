@@ -1,136 +1,151 @@
-# Full-Coverage Adaptive Compression Pipeline
+# Qwen4-35B-A3B — Full-Coverage Compression Pipeline
 
-## Purpose
+## Objective
 
-Build compact model artifacts that remain useful on constrained devices while preserving the complete logical tensor and expert inventory. The first implementation target is post-training quantization (PTQ) for supported GGUF models. More advanced transformations remain research tracks until measured.
+Compress the full Qwen4-35B-A3B weight inventory to the lowest measured storage cost that still passes reference-quality tests, then execute it on the RG406V without loading the complete model into RAM.
 
-## Non-negotiable invariants
+This pipeline does not replace Qwen4 with a smaller model. It must preserve all source tensor identities, logical element ranges, PLE entries and MoE expert IDs.
 
-1. No tensor may silently disappear during conversion.
-2. No MoE expert may be pruned or renumbered in the full-coverage profile.
-3. Every source tensor must map to one or more encoded tensors or factors.
-4. Logical source shape and element count must be recoverable from the manifest.
-5. Every artifact must record model source, licence, hashes, tool versions and quantization parameters.
-6. Structural coverage and numerical quality are independent acceptance gates.
-7. No model weights are committed to Git.
+## 1. Source inventory
 
-## Pipeline stages
+The recovered project manifest contains:
+- 1,466 tensors;
+- 56,823,261,843 logical elements;
+- 248,320 BPE vocabulary entries;
+- 256 routed expert IDs plus the shared expert path;
+- PLE n-gram embedding regions.
 
-### Stage A — Model intake
+For every tensor, retain source name, logical shape, element count, layer, tensor role, expert ID where applicable, source hash and stable address.
 
-- Record model identifier, source, revision, licence, architecture and tokenizer revision.
-- Verify the source files and calculate SHA-256 hashes.
-- Record parameter count, layer count, vocabulary, context limit, KV-head count, head dimension and MoE expert inventory where applicable.
-- Generate a source tensor manifest before transformation.
-- Reject unknown or unsupported tensor types rather than silently skipping them.
+## 2. Reference baselines
 
-### Stage B — Baseline
+Use the original Qwen4 BF16 checkpoint as the quality reference. Use the public Qwen4 GGUF quantized release as a practical quantization baseline.
 
-- Run the original or highest-precision supported model on a fixed, documented evaluation set.
-- Record perplexity, task scores, logits where practical, load time, peak RSS and tokens/s.
-- Keep calibration and held-out evaluation data separate.
-- Save the exact commands and hardware profile.
+The public Q4_K_M reference is about 36.0 GB on disk and about 21.9 GB resident. It is too large to load conventionally into RG406V RAM.
 
-### Stage C — Calibration
+The public Q4 recipe is importance-matrix calibrated and uses mixed tensor precision:
+- per-layer token embedding tensor at Q5_0;
+- hc_* tensors at BF16;
+- ssm_beta and ssm_alpha at BF16;
+- ple_conv1d at BF16.
 
-- Use representative, licence-compatible text from the intended workloads.
-- Collect activation statistics and, where supported, an importance matrix.
-- Avoid private user prompts by default.
-- Keep the calibration set deterministic and versioned.
-- Ensure it includes the languages and task types the model is expected to handle.
+The public maintainer reports that keeping these sensitive tensors at BF16 reduces KL divergence by about 25–29% for less than 1% storage overhead. This is an external baseline, not a PocketVPS measurement.
 
-llama.cpp provides an importance-matrix utility. Its current command-line options should be checked with the version's help output before use; see [llama.cpp imatrix documentation](REFERENCES.md).
+## 3. Candidate compression strategy
 
-### Stage D — Generate candidate encodings
+### 3.1 Sensitivity-aware mixed precision
 
-Use tools/gguf_quantize.py to invoke llama-imatrix and llama-quantize reproducibly. It accepts either a local calibration text file or an existing importance matrix, records input/output hashes and file sizes, and refuses to overwrite output by default. Generate a controlled set of candidate formats supported by the architecture and backend, for example:
-- 8-bit and 6-bit variants for quality-sensitive tensors;
-- 5-bit and 4-bit group-wise variants for general dense matrices;
-- 3-bit or 2-bit variants only as experimental candidates requiring stronger validation.
+Do not assign the same bit width to every tensor. Estimate per-tensor sensitivity from calibration activations, reconstruction error and downstream layer-output error.
 
-Do not assume every model architecture supports every quantization type. Do not assume a smaller file is faster on a CPU-only device.
+Initial candidate set:
+- BF16 for known quality-sensitive control/residual tensors;
+- Q8/Q6 for high-sensitivity matrix groups;
+- Q6/Q5/Q4 for expert matrix groups;
+- Q3/Q2 only as experimental candidates after the Q4/Q6 baselines pass.
 
-### Stage E — Sensitivity-aware allocation
+The smallest bit width is accepted only when the same model passes the quality gates. No fixed compression ratio overrides quality.
 
-For each layer/tensor group:
-1. Measure calibration-weighted reconstruction distortion.
-2. Measure held-out task or perplexity regression for representative candidates.
-3. Estimate storage including scale and block metadata.
-4. Compute marginal quality improvement per additional byte.
-5. Allocate precision under the weight-memory budget.
-6. Preserve a machine-readable per-tensor precision map.
+### 3.2 Expert blocks
 
-The initial planner is in tools/compression_planner.py. It requires measured distortion curves for mixed-bit allocation; it does not invent them.
+- Keep all 256 expert IDs in the manifest.
+- Compress expert matrices in independently addressable blocks.
+- Store block offsets, logical shape, encoding metadata and checksums.
+- Load only the top-8 routed experts plus the shared expert needed by the current token.
+- Do not delete inactive experts or claim that active-parameter count is total model storage.
 
-### Stage F — Structural audit
+### 3.3 PLE table
 
-Create a coverage manifest that maps every source tensor to its encoded representation. Run:
+- Preserve the complete PLE table and every source address.
+- Partition it into indexed blocks.
+- Read required n-gram entries on demand.
+- Cache hot blocks under a fixed byte budget.
+- Prefetch only when measured storage and RAM headroom justify it.
+- Verify each returned embedding against the reference path.
 
-~~~
-python tools/coverage_audit.py source_manifest.json coverage_manifest.json
-~~~
+### 3.4 Direct compressed execution
 
-The audit must report:
-- source tensor count;
-- represented tensor count;
-- source logical element count;
-- represented logical element count;
-- missing, duplicate or extra tensor mappings;
-- expert ID mismatches, if present.
+The Rust/LCQE path should operate on compressed blocks or bounded decoded tiles:
 
-A 100% manifest result is necessary but not sufficient: it does not prove the encoded values are accurate. Run numerical validation separately.
+\[
+Y = XW \approx \sum_{k=1}^{K} X_{[:,I_k]}\,\mathrm{DecodeBlock}(B_k).
+\]
 
-### Stage G — Numerical and task validation
+The full W matrix must not be expanded into RAM. The exact fused kernel, accumulator precision and rounding behavior must be tested against the reference implementation.
 
-For each candidate:
-- calculate layer output error on held-out activations;
-- compare logits and KL divergence;
-- measure perplexity delta;
-- run instruction-following, coding and reasoning test sets;
-- compare answer consistency and refusal/safety behavior where applicable;
-- record tokens/s, first-token latency, peak RAM, temperature and battery drain.
+## 4. LCQPK12 / LCQEX18
 
-Reject candidates that cross the project's quality thresholds, even if their compression ratio is attractive.
+These are the current internal names used by the project. The public byte-level format is not yet specified in this repository. Before calling either format reproducible, extract from the actual encoder/decoder:
+- header and version;
+- block size and packing order;
+- code width and signed range;
+- scale and zero-point representation;
+- alignment and byte offsets;
+- decode equation and rounding;
+- checksum and corruption behavior;
+- deterministic test vectors.
 
-### Stage H — Packaging
+Do not infer the meaning of the numeric suffixes from the names.
 
-Package only:
-- model files permitted by their licence;
-- tokenizer/configuration files as permitted;
-- tensor/quantization manifest;
-- hashes and provenance;
-- benchmark report;
-- runtime compatibility metadata.
+## 5. Compression stages
 
-Do not upload third-party model weights to this repository unless redistribution rights are explicit.
+### Stage A — Manifest
+- Read the source model metadata.
+- Build the full 1,466-tensor map.
+- Verify total logical element count.
+- Record every expert and PLE region.
 
-## MoE-specific handling
+### Stage B — Calibration
+- Use approved Vietnamese and English calibration text representative of intended use.
+- Collect importance statistics using the Qwen4 reference path.
+- Keep calibration, validation and held-out test data separate.
+- Do not use private user prompts as public data.
 
-A sparse MoE model can activate only a subset of experts per token, but the complete expert bank may still be required on disk. PocketVPS should use:
-- stable expert IDs;
-- expert-to-file offset indexes;
-- lazy loading or memory mapping;
-- a bounded hot-expert cache;
-- prefetch only when router confidence and resource headroom justify it;
-- a fallback when an expert cannot be loaded.
+### Stage C — Candidate encoding
+- Generate Q8/Q6/Q5/Q4 candidates for supported tensor groups.
+- Test lower bit widths only as controlled experiments.
+- Preserve high-sensitivity tensors at higher precision.
+- Record exact source/output hashes and metadata.
 
-A model with 35B total parameters and 3B active parameters is not a 3B-parameter file. At 4 bits, 35B parameters require roughly 17.5 GB for raw weight payload before metadata; 3B active parameters describe per-token compute, not total storage. On a phone, this requires disk-backed paging or a smaller model, and paging may be too slow for interactive generation.
+### Stage D — Coverage audit
+- Every source tensor must map to encoded storage.
+- Every logical element must be represented.
+- All 256 expert IDs and PLE address ranges must remain.
+- No missing, duplicated or silently skipped tensor is accepted.
 
-## Research tracks after PTQ
+### Stage E — Numerical audit
+- Compare decoded block values with source values.
+- Compare matrix outputs and layer outputs.
+- Measure activation-weighted error and logits KL.
+- Compare top-1 token agreement and held-out tasks.
 
-- AWQ-style activation-aware scaling.
-- GPTQ-style approximate second-order reconstruction.
-- SmoothQuant-style equivalent channel scaling for compatible W8A8 backends.
-- Low-rank plus quantized residual representation.
-- Optional distillation or quantization-aware fine-tuning where training resources exist.
-- KV-cache quantization, evaluated independently from weight compression.
+### Stage F — Device execution
+- Read compressed blocks directly.
+- Keep only current layer/active expert/required PLE blocks hot.
+- Track peak RSS, page-in latency and cache hit rate.
+- Pause background compression under memory or thermal pressure.
 
-## Release gate
+## 6. Coverage equations
 
-A compressed model may be labelled device-ready only after:
-- 100% logical tensor and expert coverage;
-- reproducible hashes and conversion metadata;
-- held-out quality regression within declared thresholds;
-- memory fit with reserve;
-- sustained performance without unsafe thermal behavior;
-- clean restart and recovery tests on the target device.
+\[
+C_{\mathrm{tensor}}=
+\frac{\#\mathrm{represented\ source\ tensors}}
+{\#\mathrm{source\ tensors}},
+\qquad
+C_{\mathrm{element}}=
+\frac{\#\mathrm{represented\ logical\ elements}}
+{\#\mathrm{source\ logical\ elements}}.
+\]
+
+The structural release gate requires both to equal 1.0. This does not prove numerical fidelity.
+
+## 7. Release rule
+
+A compressed candidate is not accepted because it is smaller. It must pass:
+1. 100% structural coverage;
+2. decoder and integrity tests;
+3. all 40-layer forward comparison;
+4. end-to-end generation comparison;
+5. held-out reasoning/coding/Vietnamese/English quality gates;
+6. RG406V memory, speed, temperature and battery tests.
+
+See MATHEMATICAL_DESIGN.md, LCQPK12_LCQEX18_STATUS.md and BENCHMARK_PROTOCOL.md.
