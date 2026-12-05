@@ -23,7 +23,30 @@ Android / Windows / Linux device
 
 The default inference backend is llama.cpp because it provides a mature CPU/ARM path and GGUF support. Rust is used for the gateway, device supervisor, resource policy and future custom kernels. A custom LCQE path should be introduced only after it passes parity tests against the reference backend.
 
-## 2. Local backend
+
+## 2. GGUF quantization integration
+
+The repository includes tools/gguf_quantize.py, a wrapper around llama.cpp's supported GGUF utilities. It does not download model weights or claim that a successful conversion preserves quality.
+
+First build or obtain matching llama.cpp tools and verify their versions. Start from a supported high-precision GGUF file; avoid repeated requantization.
+
+Example with a local calibration corpus:
+
+~~~
+python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --calibration ./examples/calibration/local-calibration.txt --quant-type Q4_K_M --llama-imatrix ./build/bin/llama-imatrix --llama-quantize ./build/bin/llama-quantize --max-buffer-size-mib 256
+~~~
+
+Or reuse a previously generated importance matrix:
+
+~~~
+python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --imatrix ./models/model.imatrix.gguf --quant-type Q4_K_M --llama-quantize ./build/bin/llama-quantize
+~~~
+
+The wrapper writes a JSON report with file sizes, SHA-256 hashes, quantization type, compression ratio and elapsed time. It refuses to overwrite an existing output unless --overwrite is supplied. Keep calibration text and model artifacts out of Git unless their licences and privacy status permit publication.
+
+After quantization, run the logical coverage audit, load the model, compare held-out perplexity/task scores, and measure memory, sustained tokens/s and temperature. The wrapper's success status is only a conversion result, not a quality or device-validation result.
+
+## 3. Local backend
 
 Build or obtain a llama.cpp build compatible with the device's OS and CPU architecture. Confirm that the build includes the server executable.
 
@@ -35,7 +58,7 @@ llama-server -m ./models/model.gguf --host 127.0.0.1 --port 8080 -c 2048
 
 Keep the backend bound to loopback. The gateway connects to it locally.
 
-## 3. Rust gateway
+## 4. Rust gateway
 
 Set the backend URL and run the gateway:
 
@@ -61,7 +84,7 @@ curl http://127.0.0.1:8787/v1/models
 
 The first gateway milestone forwards non-streaming model-list and chat-completion requests. Streaming, model lifecycle management and backend discovery are later milestones. The health route reports gateway state; it is not proof that a model is loaded or ready.
 
-## 4. Authentication and network exposure
+## 5. Authentication and network exposure
 
 - Default bind is 127.0.0.1.
 - A non-loopback bind must require POCKETVPS_API_KEY.
@@ -81,7 +104,7 @@ $env:POCKETVPS_BIND = "0.0.0.0:8787"
 
 Use a secret manager or OS credential store in production. Do not commit secrets to .env files.
 
-## 5. Agent execution model
+## 6. Agent execution model
 
 Every task passes through:
 1. request validation;
@@ -94,7 +117,7 @@ Every task passes through:
 
 Tool permissions are deny-by-default. Each tool must declare allowed inputs, filesystem scope, network scope, timeout, maximum output size and cancellation behavior. No unrestricted shell, trading execution or device modification is enabled by default.
 
-## 6. Resource-aware scheduling
+## 7. Resource-aware scheduling
 
 Before admitting a task, estimate:
 
@@ -114,7 +137,7 @@ Suggested operating states:
 
 Thresholds must be measured per device; do not hard-code one temperature or battery threshold for all phones.
 
-## 7. Android deployment
+## 8. Android deployment
 
 The first mobile target is a rootless Android ARM64 deployment:
 - build native ARM64 components or use a supported Termux environment;
@@ -127,7 +150,7 @@ The first mobile target is a rootless Android ARM64 deployment:
 
 For the Anbernic RG406V reference profile, see [RG406V device profile](RG406V_PROFILE.md).
 
-## 8. Operations and recovery
+## 9. Operations and recovery
 
 Startup order:
 1. probe device resources;
@@ -153,7 +176,7 @@ Recovery checks:
 - reconcile task state after a crash;
 - retain only minimal, redacted logs.
 
-## 9. Observability
+## 10. Observability
 
 Measure:
 - model load time;
