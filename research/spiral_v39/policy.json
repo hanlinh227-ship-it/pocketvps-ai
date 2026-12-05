@@ -1,0 +1,74 @@
+{
+  "version": "V39",
+  "name": "KiB-scale incremental learning",
+  "parent": "V38",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_base_archive_bytes": 1000000000,
+  "base_weight_tile_budget_bytes": 900000000,
+  "base_global_overhead_budget_bytes": 100000000,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "learning": {
+    "allow_kib_growth": true,
+    "per_session_page_bytes": 4096,
+    "lab_single_matrix_max_pages": 256,
+    "global_lifetime_cap": "not_specified_by_user",
+    "total_accounting": "measured_base_archive_plus_all_committed_update_bytes_and_required_side_information",
+    "try_existing_reserved_capacity_first": true,
+    "base_immutable": true,
+    "training_changes_effective_model": true,
+    "rank_per_new_page": 1,
+    "precision_candidates": [
+      4,
+      8,
+      16
+    ],
+    "validation_ratio_max": 0.01,
+    "previous_regression_max": 0.005,
+    "oversize_policy": "reject_or_consolidate",
+    "production_enabled": false
+  },
+  "observations": {
+    "unit_tests_passed": 3,
+    "sessions": 4,
+    "original_matrix_shape": [
+      2048,
+      512
+    ],
+    "original_matrix_elements": 1048576,
+    "training_examples": 256,
+    "serialized_bytes_per_session": 2685,
+    "logical_bytes_per_session": 4096,
+    "allocated_bytes_per_session": 4096,
+    "total_added_logical_bytes": 16384,
+    "total_added_allocated_bytes": 16384,
+    "worst_final_individual_heldout_ratio": 8.499304762842001e-05,
+    "mixed_heldout_ratio": 7.533454977195375e-05,
+    "conflict_rejected": true,
+    "base_unchanged": true,
+    "process_peak_rss_kib": 46100,
+    "whole_model_training_verified": false,
+    "base_1gb_target_met": false
+  },
+  "next": "Implement bounded multi-tensor index and consolidation, charge every extra byte, test actual activations and held-out model tasks. Preserve V34 exact source and live coverage gate."
+}
