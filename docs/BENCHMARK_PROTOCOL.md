@@ -1,91 +1,86 @@
-# Reproducible Benchmark Protocol
+# Qwen4-35B-A3B — Benchmark and Quality Protocol
 
-## Why this exists
+## 1. Purpose
 
-Compression claims are only meaningful when the source model, workload, hardware, context length and runtime are known. This protocol prevents a smaller artifact from being called "smarter" or "faster" without evidence.
+Measure whether the compressed Qwen4 model retains the original model's behavior while becoming feasible on RG406V. No compression ratio is accepted without structural, numerical, task and device measurements.
 
-## 1. Record the exact configuration
+## 2. Reference and candidate
 
-- model ID, revision, architecture and licence;
-- source and quantized file SHA-256;
-- converter/runtime version and build flags;
-- quantization type, group size, calibration corpus hash and command;
-- device, OS build, CPU architecture, RAM and storage;
-- context length, batch size, prompt length and generated token count;
-- thread count, affinity settings if applicable, and backend flags;
-- temperature, battery state and charging state.
+For each experiment record:
+- exact Qwen4 source revision and model file hashes;
+- tokenizer revision;
+- source precision (BF16 reference);
+- codec profile and version;
+- tensor precision map;
+- calibration corpus hash and language/task composition;
+- RG406V Android build and runtime commit;
+- thread count, batch size and context length.
 
-## 2. Separate datasets
-
-Use three disjoint sets:
-1. calibration set for activation or importance statistics;
-2. validation set for selecting precision and transformations;
-3. held-out test set for final reporting.
-
-Do not tune against the held-out set. Do not put private conversations into public benchmark artifacts.
+Compare each candidate against the same BF16 Qwen4 reference on identical inputs and decoding settings.
 
 ## 3. Structural tests
 
-- source tensor manifest created before conversion;
-- encoded manifest maps all logical source tensors;
-- tensor count coverage equals 100%;
-- logical element coverage equals 100%;
-- all expert IDs and router mappings retained;
-- all model file hashes verified.
+- 1,466 source tensors represented.
+- 56,823,261,843 logical elements represented.
+- All 256 expert IDs retained.
+- All PLE address ranges represented.
+- No missing/duplicate tensor or block mappings.
+- Checksums and byte ranges verified.
 
-The coverage audit checks metadata claims. Decoder correctness still requires a real load and numerical tests.
+Coverage must reach 100%. This proves representation coverage only.
 
 ## 4. Numerical tests
 
-For each candidate, record:
-- per-tensor and per-layer reconstruction MSE;
+For each tensor/layer:
+- maximum, mean and RMS reconstruction error;
+- relative matrix-output error;
 - activation-weighted output error;
-- held-out perplexity and relative delta;
-- KL divergence between reference and candidate logits;
-- task scores for instruction following, coding, mathematics and multilingual prompts;
-- consistency across multiple seeds where generation is stochastic.
+- layer-output relative error;
+- reference/compressed logits KL divergence;
+- top-1 token agreement.
 
-Use the same tokenizer, prompt, decoding parameters and test cases for every candidate.
+QSA and GDN short tests must be extended to long sequences and repeated state updates. PLE must be tested on collisions, boundaries, random access and long prompt sequences.
 
-## 5. Runtime tests
+## 5. Task-quality tests
 
-Measure:
-- cold model load time;
-- warm model load time;
-- time to first token;
-- sustained generation tokens/s;
-- peak RSS and total process memory;
-- KV-cache growth at multiple context lengths;
-- storage read throughput and page-in stalls;
-- temperature and thermal throttling over a sustained run;
-- battery drain and service survival with screen off;
-- crash recovery and model integrity after restart.
+Use a fixed held-out set of 50–100 prompts covering:
+- Vietnamese reasoning;
+- English reasoning;
+- mathematics;
+- coding;
+- multi-step tool planning;
+- instruction following and format adherence.
 
-Run long enough to expose thermal throttling; a short peak is not a sustained benchmark.
+Record task success, correctness, output truncation/repetition and answer consistency. Do not use calibration prompts as held-out test prompts.
 
-## 6. Comparison table
+The goal is to find the smallest bit allocation that remains within predeclared Qwen4 reference-quality tolerances. If a candidate fails, restore precision to the sensitive tensor group and rerun.
 
-Each report should include:
+## 6. Device performance tests
 
-| Field | Reference | Candidate |
-|---|---:|---:|
-| Model / revision | exact ID | exact ID |
-| File size | measured | measured |
-| Tensor / element coverage | 100% target | measured |
-| Held-out PPL | measured | measured |
-| Task score | measured | measured |
-| Peak RAM | measured | measured |
-| First-token latency | measured | measured |
-| Sustained tokens/s | measured | measured |
-| Temperature | measured | measured |
-| Battery drain | measured | measured |
+Measure on RG406V:
+- cold start and model initialization;
+- first-token latency;
+- per-layer latency;
+- sustained tokens/s once generation works;
+- peak RSS and available-memory floor;
+- PLE page-in latency and expert page-in latency;
+- cache hit rate and storage bandwidth;
+- QSA KV and GDN state memory;
+- temperature and throttling over a sustained run;
+- battery drain;
+- screen-off service survival;
+- restart/recovery behavior.
 
-## 7. Release labels
+A short peak speed is not a sustained benchmark.
 
-- EXPERIMENTAL: incomplete structural, numerical or device validation.
-- STRUCTURE-VERIFIED: manifests cover all tensors, but quality/runtime may be unverified.
-- QUALITY-VALIDATED: held-out quality gates pass on the declared evaluation.
-- DEVICE-VALIDATED: quality and sustained runtime gates pass on a named device profile.
-- STABLE: repeatable installation, restart, recovery and security checks pass.
+## 7. Release gates
 
-Do not label a model stable from a single successful generation.
+- MAPPED: all tensor names and logical addresses indexed.
+- COVERAGE-VERIFIED: 100% logical elements represented.
+- DECODE-VERIFIED: all blocks pass decoder and integrity tests.
+- FORWARD-VERIFIED: 40/40 layers pass reference comparison.
+- GENERATION-VERIFIED: end-to-end text generation works.
+- QUALITY-VALIDATED: held-out task gates pass.
+- DEVICE-VALIDATED: sustained RG406V service passes memory, thermal and recovery tests.
+
+Never infer a later gate from an earlier one.
