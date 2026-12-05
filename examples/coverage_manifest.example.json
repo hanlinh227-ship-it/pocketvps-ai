@@ -1,0 +1,36 @@
+{
+  "model_id": "example-model-revision",
+  "encoding_profile": "illustrative-only",
+  "tensors": [
+    {
+      "source_name": "model.embed_tokens.weight",
+      "logical_shape": [32000, 2048],
+      "represented_elements": 65536000,
+      "storage_tensors": ["packed.embed_tokens"],
+      "encoding": "Q4_GROUPWISE"
+    },
+    {
+      "source_name": "model.layers.0.self_attn.q_proj.weight",
+      "logical_shape": [2048, 2048],
+      "represented_elements": 4194304,
+      "storage_tensors": ["packed.layers.0.q_proj"],
+      "encoding": "Q4_GROUPWISE"
+    },
+    {
+      "source_name": "model.layers.0.mlp.experts.0.up_proj.weight",
+      "logical_shape": [5632, 2048],
+      "represented_elements": 11534336,
+      "storage_tensors": ["packed.layers.0.experts.0.up"],
+      "encoding": "Q4_GROUPWISE",
+      "expert_id": 0
+    },
+    {
+      "source_name": "model.layers.0.mlp.experts.1.up_proj.weight",
+      "logical_shape": [5632, 2048],
+      "represented_elements": 11534336,
+      "storage_tensors": ["packed.layers.0.experts.1.up"],
+      "encoding": "Q4_GROUPWISE",
+      "expert_id": 1
+    }
+  ]
+}
