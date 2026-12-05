@@ -27,6 +27,7 @@ private-calibration/
 
 # Build output
 /target/
+/gateway/target/
 /dist/
 build/
 .gradle/
