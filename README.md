@@ -36,6 +36,8 @@ Phone / PC
 See:
 - [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
 - [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
+- [LCQE compressed execution engine](docs/LCQE_EXECUTION_ENGINE.md)
+- [Local multi-agent orchestration](docs/AGENT_ORCHESTRATION.md)
 - [Resource-aware agent scheduler](docs/RESOURCE_SCHEDULER.md)
 - [Reproducible benchmark protocol](docs/BENCHMARK_PROTOCOL.md)
 - [Full-coverage compression pipeline](docs/COMPRESSION_PIPELINE.md)
