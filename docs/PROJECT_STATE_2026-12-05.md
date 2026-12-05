@@ -80,7 +80,7 @@ The working sessions reported:
 - Rootless PRoot/Linux execution on Android; bootloader remained locked.
 - A local API bound to 127.0.0.1 with Bearer-token protection.
 - Runit/watchdog supervision and ADB connectivity were operating in the reported setup.
-- The V22 parallel lane design assigned compression to CPU workers 4–6, inference to 0–1 and Rust audit to 2, with priority queues, checkpoints and safety pauses.
+- The V22 parallel lane design assigned compression to CPU workers 4–6, inference to 0–1 and Rust audit to 2, with priority queues, checkpoints and safety pauses. A later plan referred to 40 logical work lanes; this is not evidence of 40 simultaneous CPU threads or independent model instances.
 - A prior batch report recorded about 1.89M weights/s, zero errors in five batches, 5.10 GiB RAM, 73.07 GiB storage, 98% battery and 31.9°C. These are historical readings from that earlier run, not current device readings.
 
 ## 6. Explicitly not complete
