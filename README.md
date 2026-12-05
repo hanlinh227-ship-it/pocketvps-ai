@@ -6,7 +6,7 @@ PocketVPS AI is the project to make the full open-weight **Qwen4-35B-A3B** opera
 
 We are not replacing Qwen4 with a smaller model. We are researching how far its complete weight inventory can be compressed, indexed, paged and executed directly from compressed storage while preserving Qwen4's reasoning and task quality.
 
-> **Current status (2026-12-05):** 26.59% of the 56,823,261,843 logical source elements are reported covered; partial forward execution has reached 18/40 layers. The full 40-layer forward pass and end-to-end token generation are not yet complete. This is an active research prototype, not a finished VPS.
+> **Current status (2026-12-05):** 26.59% of the 56,823,261,843 logical source elements are reported covered; partial forward execution has reached 18/40 layers. The full 40-layer forward pass and end-to-end token generation are not yet complete. The Qwen4 vision encoder and image/video path are also not yet validated on RG406V. This is an active research prototype, not a finished VPS.
 
 ## Project objective
 
