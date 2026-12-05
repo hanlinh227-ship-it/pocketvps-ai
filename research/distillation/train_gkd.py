@@ -79,6 +79,9 @@ def verify_tokenizer_compatibility(student_tokenizer: Any, teacher_tokenizer: An
             f"teacher-only tokens (sample): {teacher_only}"
         )
 
+    if getattr(student_tokenizer, "all_special_ids", None) != getattr(teacher_tokenizer, "all_special_ids", None):
+        raise ValueError("Student and teacher tokenizers have different special token ID lists.")
+
     for attribute in ("bos_token_id", "eos_token_id", "unk_token_id"):
         if getattr(student_tokenizer, attribute, None) != getattr(teacher_tokenizer, attribute, None):
             raise ValueError(f"Tokenizer special-token mismatch: {attribute}")
@@ -168,6 +171,10 @@ def main() -> int:
     student_tokenizer = AutoTokenizer.from_pretrained(
         args.student_model, trust_remote_code=args.trust_remote_code
     )
+    if not getattr(student_tokenizer, "chat_template", None):
+        raise ValueError(
+            "Student tokenizer has no chat template. Use a chat/instruct model or configure a compatible template."
+        )
     teacher_tokenizer = AutoTokenizer.from_pretrained(
         args.teacher_model, trust_remote_code=args.trust_remote_code
     )
