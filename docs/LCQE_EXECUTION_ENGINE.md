@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-LCQE is the project's Rust execution path for reading Qwen4-35B-A3B weights from compressed storage and executing the model on RG406V without expanding the complete model into RAM.
+LCQE is the project's Rust execution path for reading Qwen4-35B-A3B weights from compressed storage and executing the model on RG406V without expanding the complete model into RAM. The active RG406V implementation is not yet published in this repository as a reproducible source tree; this document describes the recovered execution design and test boundary.
 
 Rust is used for deterministic address handling, block reads, integrity checks, cache management and kernels. Rust itself does not make a model smaller; the compression codec and tensor precision determine storage reduction.
 
