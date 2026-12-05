@@ -120,7 +120,9 @@ Qwen4-35B-A3B is documented as accepting native text, image and video inputs thr
 - Generation must not impose an artificial response-token cap: n_predict=-1 and reasoning_budget=-1 are the selected operating requirements.
 - The native model context is 1,048,576 tokens, but the RG406V cannot be assumed to hold that context in memory. The runtime must admit context based on measured KV/recurrent state, PLE access and RAM budget; it must not silently claim 1M context on this device.
 
-## 6. Official references
+Qwen4 is published under Apache-2.0 according to the Hugging Face release blog. The current project uses the open-weight model only; model card, configuration and tokenizer revision must still be pinned for every benchmark.
+
+## 7. Official references
 
 - Model: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Official project: https://github.com/QwenLM/Qwen4
