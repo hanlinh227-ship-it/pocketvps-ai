@@ -312,7 +312,7 @@ PocketVPS is designed to run open models locally. It does not assume that propri
 
 ## 12. Short application statement
 
-PocketVPS AI is an open-source project exploring how to turn phones and ordinary PCs into local-first AI agent servers. We are combining sensitivity-aware model quantization, mixed-precision allocation, complete tensor/expert indexing, low-memory block execution, a Rust inference gateway and resource-aware multi-agent scheduling. Our goal is not merely to make model files smaller, but to preserve useful task quality while respecting RAM, storage bandwidth, battery and thermal limits. The repository already includes mathematical specifications, a GGUF quantization wrapper, an experimental TRL GKD training wrapper, reference KL/JSD losses, memory and bit-allocation utilities, a tensor-coverage audit, a Rust gateway prototype and a reproducible validation plan. We are now working toward a real teacher/student distillation run, held-out reasoning and coding evaluations, real-model conversion tests, Android deployment and sustained benchmarks on constrained ARM64 hardware. We would value Grok for Builders' technical feedback and agent-development capabilities as we turn this research prototype into a reproducible open-source edge-AI platform.
+PocketVPS AI is an open-source project exploring how to turn phones and ordinary PCs into local-first AI agent servers. We are combining teacher-to-student knowledge distillation, sensitivity-aware model quantization, mixed-precision allocation, complete tensor/expert indexing, low-memory block execution, a Rust inference gateway and resource-aware multi-agent scheduling. Our goal is not merely to make model files smaller, but to preserve useful task quality while respecting RAM, storage bandwidth, battery and thermal limits. The repository already includes mathematical specifications, a GGUF quantization wrapper, an experimental TRL GKD training wrapper, reference KL/JSD losses, memory and bit-allocation utilities, a tensor-coverage audit, a Rust gateway prototype and a reproducible validation plan. We are now working toward a real teacher/student distillation run, held-out reasoning and coding evaluations, real-model conversion tests, Android deployment and sustained benchmarks on constrained ARM64 hardware. We would value Grok for Builders' technical feedback and agent-development capabilities as we turn this research prototype into a reproducible open-source edge-AI platform.
 
 ---
 
@@ -321,6 +321,8 @@ PocketVPS AI is an open-source project exploring how to turn phones and ordinary
 - Repository: https://github.com/hanlinh227-ship-it/pocketvps-ai
 - Mathematical design: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/MATHEMATICAL_DESIGN.md
 - Knowledge distillation research: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/KNOWLEDGE_DISTILLATION.md
+- Teacher data generator: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/generate_teacher_data.py
+- Sequence-level KD trainer: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/train_sequence_kd.py
 - TRL GKD training wrapper: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/train_gkd.py
 - Compression pipeline: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/COMPRESSION_PIPELINE.md
 - LCQE execution design: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/LCQE_EXECUTION_ENGINE.md
