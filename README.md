@@ -38,6 +38,7 @@ See the [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md) for t
 See:
 - [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md)
 - [Real-world research and working implementations](docs/REAL_WORLD_RESEARCH.md)
+- [Knowledge distillation research](docs/KNOWLEDGE_DISTILLATION.md)
 - [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
 - [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
 - [LCQE compressed execution engine](docs/LCQE_EXECUTION_ENGINE.md)
@@ -60,7 +61,7 @@ The project does not optimize only for the smallest file. It treats compression 
 S(\{b_l\})\le B_W.
 \]
 
-Here each layer receives a precision based on measured sensitivity and distortion. The design studies group-wise quantization, activation-aware scaling, approximate second-order sensitivity, mixed-bit allocation, low-rank residuals and optional distillation. These are documented research directions; only implemented and tested components are labelled as such.
+Here each layer receives a precision based on measured sensitivity and distortion. The design studies group-wise quantization, activation-aware scaling, approximate second-order sensitivity, mixed-bit allocation, low-rank residuals and knowledge distillation. The repository now includes an experimental TRL GKD training wrapper and reference KL/JSD losses; no PocketVPS-trained student checkpoint or quality improvement is claimed yet.
 
 Structural coverage and numerical quality are separate gates. The full-coverage profile requires all logical tensors and expert IDs to remain represented. A coverage report alone does not prove that decoded values or model intelligence are unchanged.
 
@@ -72,8 +73,10 @@ Structural coverage and numerical quality are separate gates. The full-coverage 
 | tools/gguf_quantize.py | llama.cpp GGUF + imatrix quantization wrapper | Implemented; not device-validated |
 | tools/compression_planner.py | Weight/KV memory estimator and mixed-bit planner | Implemented reference tool |
 | tools/coverage_audit.py | Logical tensor and expert mapping audit | Implemented reference tool |
+| research/distillation/train_gkd.py | TRL GKD student-training wrapper | Experimental; no trained checkpoint yet |
+| research/distillation/losses.py | Masked KL, reverse-KL and generalized-JSD losses | Implemented reference functions |
 | docs/ | Math, pipeline, integration, device and security specifications | Available |
-| tests/ | Unit tests for reference tools | Added; run locally before release |
+| tests/ | Unit tests for planner, coverage, quantization and distillation losses | Added; run locally before release |
 | examples/ | Example manifests and device profile | Illustrative only |
 
 ## Quick start: planner and coverage tools
