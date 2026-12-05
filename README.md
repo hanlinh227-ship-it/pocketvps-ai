@@ -83,6 +83,7 @@ The isolated early expert-matrix test used 2,097,152 parameters: 4-bit reduced 4
 | docs/QWEN4_MODEL_SPEC.md | Official Qwen4 architecture and implications for RG406V |
 | docs/PROJECT_STATE_2026-12-05.md | Recovered project progress and verified/unverified boundaries |
 | docs/LCQPK12_LCQEX18_STATUS.md | Current codec evidence and missing reproducibility details |
+| docs/QWEN4_ULTRA_LOW_BIT_RESEARCH.md | Recovered LCQE V19–V22 results, ultra-low-bit rate targets and research hypotheses |
 | docs/MATHEMATICAL_DESIGN.md | Compression, distortion, coverage and memory equations |
 | docs/COMPRESSION_PIPELINE.md | Qwen4-specific full-coverage compression workflow |
 | docs/LCQE_EXECUTION_ENGINE.md | Qwen4 forward execution, QSA/GDN/PLE/MoE and paging |
