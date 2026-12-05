@@ -169,6 +169,10 @@ def main() -> int:
     args = parse_args()
     try:
         endpoint = validate_endpoint(args.base_url, args.allow_remote)
+        if args.input_jsonl.resolve() == args.output_jsonl.resolve():
+            raise ValueError("input and output JSONL paths must be different")
+        if args.output_jsonl.exists() and not args.resume:
+            raise ValueError("output JSONL already exists; choose a new path or pass --resume")
         prompts = read_prompts(args.input_jsonl)
         existing = load_existing_fingerprints(args.output_jsonl) if args.resume else set()
     except (OSError, ValueError, json.JSONDecodeError) as exc:
