@@ -49,7 +49,7 @@ Source: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
 
 ### PLE is a storage problem, not just a cache setting
 
-The PLE table contains about 20B parameters. The reference GGUF documentation describes lazy/on-demand loading for the per-layer token embedding tensor. PocketVPS extends this idea through its own tensor-address map, indexed PLE regions and bounded cache. The 36-token project test resolved 576 PLE addresses and matched the reference lookup; full-table coverage is still incomplete.
+The PLE table contains about 20.5B parameters. The reference GGUF documentation describes lazy/on-demand loading for the per-layer token embedding tensor. PocketVPS extends this idea through its own tensor-address map, indexed PLE regions and bounded cache. The 36-token project test resolved 576 PLE addresses and matched the reference lookup; full-table coverage is still incomplete.
 
 ### MoE active count is not total storage
 
