@@ -63,6 +63,9 @@ def main() -> int:
     output_path = args.output.expanduser().resolve()
     if not input_path.is_file():
         parser.error(f"input GGUF does not exist: {input_path}")
+    with input_path.open("rb") as input_stream:
+        if input_stream.read(4) != b"GGUF":
+            parser.error("input file does not have the GGUF magic header")
     if input_path == output_path:
         parser.error("input and output paths must be different")
     if args.max_buffer_size_mib <= 0:
@@ -77,11 +80,12 @@ def main() -> int:
     quantize_exe = resolve_executable(args.llama_quantize)
     imatrix_path = None
     imatrix_exe = None
+    calibration_path = None
 
     if args.calibration:
-        calibration = args.calibration.expanduser().resolve()
-        if not calibration.is_file():
-            parser.error(f"calibration file does not exist: {calibration}")
+        calibration_path = args.calibration.expanduser().resolve()
+        if not calibration_path.is_file():
+            parser.error(f"calibration file does not exist: {calibration_path}")
         imatrix_exe = resolve_executable(args.llama_imatrix)
         imatrix_path = (
             args.imatrix_output.expanduser().resolve()
@@ -103,7 +107,7 @@ def main() -> int:
         imatrix_command = [
             imatrix_exe,
             "-m", str(input_path),
-            "-f", str(calibration),
+            "-f", str(calibration_path),
             "-o", str(imatrix_path),
         ]
         commands.append(imatrix_command)
@@ -126,6 +130,9 @@ def main() -> int:
 
     if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
         raise RuntimeError("llama-quantize did not produce a non-empty output GGUF")
+    with temporary_output.open("rb") as output_stream:
+        if output_stream.read(4) != b"GGUF":
+            raise RuntimeError("quantizer output does not have the GGUF magic header")
     os.replace(temporary_output, output_path)
 
     output_size = output_path.stat().st_size
@@ -139,6 +146,11 @@ def main() -> int:
         "output_bytes": output_size,
         "output_sha256": sha256_file(output_path),
         "quant_type": args.quant_type,
+        "max_buffer_size_mib": args.max_buffer_size_mib,
+        "llama_quantize_executable": Path(quantize_exe).name,
+        "llama_imatrix_executable": Path(imatrix_exe).name if imatrix_exe else None,
+        "calibration_file": calibration_path.name if calibration_path else None,
+        "calibration_sha256": sha256_file(calibration_path) if calibration_path else None,
         "importance_matrix_file": imatrix_path.name if imatrix_path else None,
         "importance_matrix_sha256": sha256_file(imatrix_path) if imatrix_path else None,
         "compression_ratio_input_over_output": input_size / output_size,
