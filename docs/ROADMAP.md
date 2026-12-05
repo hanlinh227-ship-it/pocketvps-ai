@@ -23,9 +23,11 @@ This roadmap separates code that exists from features that have passed end-to-en
 ## Phase 1.5 — Knowledge distillation
 - [x] Document response/sequence KD, token-level KD, GKD, reasoning distillation and quantization-aware KD.
 - [x] Add experimental Hugging Face TRL GKD training wrapper.
+- [x] Add local-first teacher-response generator with provenance and resume support.
+- [x] Add sequence-level SFT path for different teacher/student tokenizers.
 - [x] Validate student/teacher tokenizer vocabulary before direct logit-level distillation.
 - [x] Add reference forward-KL, reverse-KL and generalized-JSD loss functions.
-- [x] Add synthetic ChatML JSONL examples and loss unit tests.
+- [x] Add synthetic ChatML JSONL examples and loss/data validation tests.
 - [ ] Generate and curate a licensed teacher-response dataset with answer verification.
 - [ ] Run a real teacher/student training experiment and save full provenance.
 - [ ] Compare base student, distilled student and public distilled baselines on held-out tasks.
