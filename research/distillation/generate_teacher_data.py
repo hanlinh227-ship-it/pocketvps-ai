@@ -225,6 +225,7 @@ def main() -> int:
             }
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
             output.flush()
+            existing.add(fingerprint)
             generated += 1
             print(f"Generated {generated} teacher response(s); processed prompt {index}/{len(prompts)}")
 
