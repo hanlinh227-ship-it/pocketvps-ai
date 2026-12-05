@@ -18,7 +18,7 @@ The active parameter count is a compute figure, not the full storage requirement
 | Model type | Causal language model with vision encoder |
 | Main language-model parameters | 35B |
 | Activated main parameters per token | about 3B |
-| Per-layer n-gram embedding (PLE) | about 20B |
+| Per-layer n-gram embedding (PLE) | about 20.5B |
 | MTP head | about 2B |
 | Hidden dimension | 2,048 |
 | Padded token vocabulary / embedding | 248,320 |
