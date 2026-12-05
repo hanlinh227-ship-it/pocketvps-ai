@@ -16,7 +16,7 @@ The core engineering challenge is that Qwen4's sparse activation does not remove
 
 ## 2. Why Qwen4-35B-A3B
 
-The official Qwen release notice is dated 2026-12-04. The model's architecture is particularly relevant to edge execution:
+The official Qwen release notice is dated 2026-12-04. Qwen4-35B-A3B is a causal language model with a vision encoder and native text, image and video input. The recovered RG406V prototype currently validates the text path; vision encoder, multimodal projector and image/video preprocessing have not yet been integrated on the device. The model's architecture is particularly relevant to edge execution:
 
 - 40 layers arranged as ten repeats of three Gated DeltaNet (GDN) layers followed by one Qwen Sparse Attention (QSA) layer.
 - 256 routed MoE experts, with top-8 routed experts and one shared expert selected per token.
