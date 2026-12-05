@@ -1,311 +1,218 @@
-# Mathematical Design: Adaptive Compression Without Losing Model Structure
+# Mathematical Design — Qwen4 Compression and Direct Execution
 
-**Status:** research and engineering specification. The equations below define measurable objectives; they are not a claim that every algorithm is already implemented in this repository.
+## 1. Objective
 
-## 1. The optimization problem
-
-Let a model contain tensors \(W_1,\ldots,W_L\). We seek encoded tensors \(\hat W_l\) with a bounded storage and runtime footprint while minimizing task-relevant distortion:
+The target is the complete Qwen4-35B-A3B model on RG406V. Select a compressed representation that minimizes storage and memory cost subject to structural coverage and Qwen4 reference-quality constraints.
 
 \[
-\min_{\{\hat W_l,b_l\}}\quad
-\sum_{l=1}^{L}\lambda_l D_l(W_l,\hat W_l)
+\min_{\{b_i,\phi_i\}} S(\{b_i,\phi_i\})
 \]
 
-subject to
+subject to:
 
 \[
-S(\{\hat W_l\})\le B_W,\qquad
-M_{\mathrm{weights}}+M_{\mathrm{KV}}+M_{\mathrm{activations}}+
-M_{\mathrm{runtime}}+M_{\mathrm{reserve}}\le M_{\mathrm{available}}.
+C_{\mathrm{tensor}}=1,\quad C_{\mathrm{element}}=1,
 \]
 
-Here \(b_l\) is the selected precision for layer or tensor group \(l\), \(D_l\) is measured distortion, and \(\lambda_l\) is a sensitivity weight. The goal is not simply the smallest file: it is the best quality and throughput under the device's real memory, bandwidth, compute and thermal limits.
-
-## 2. Uniform and affine quantization
-
-For a tensor value \(w\), affine quantization maps floating-point values to integer codes:
+\[
+D_{\mathrm{layer}}\le\epsilon_{\mathrm{layer}},
+\quad
+D_{\mathrm{logits}}\le\epsilon_{\mathrm{logits}},
+\quad
+\Delta Q_{\mathrm{tasks}}\le\epsilon_{\mathrm{tasks}},
+\]
 
 \[
-q=\operatorname{clip}\left(\operatorname{round}\left(\frac{w}{s}\right)+z,
-q_{\min},q_{\max}\right),
+M_{\mathrm{weights,hot}}+M_{\mathrm{PLE,hot}}+
+M_{\mathrm{QSA,KV}}+M_{\mathrm{GDN,state}}+
+M_{\mathrm{activations}}+M_{\mathrm{runtime}}+M_{\mathrm{reserve}}
+\le M_{\mathrm{available}}.
+\]
+
+Here b_i is the precision of tensor/block i and phi_i is its encoding profile. Thresholds must be measured and declared before final evaluation.
+
+## 2. Quantization and storage
+
+For N values at b bits per value, the ideal packed payload is:
+
+\[
+S_{\mathrm{payload}}\approx\frac{Nb}{8}\;\text{bytes}.
+\]
+
+Actual storage includes scales, zero-points, block headers, alignment, indexes, hashes and tensors retained at higher precision:
+
+\[
+S_{\mathrm{actual}}=
+S_{\mathrm{payload}}+S_{\mathrm{scales}}+
+S_{\mathrm{index}}+S_{\mathrm{metadata}}+
+S_{\mathrm{high\ precision}}.
+\]
+
+Compression ratio:
+
+\[
+R=\frac{S_{\mathrm{source}}}{S_{\mathrm{compressed}}},
 \qquad
-\hat w=s(q-z).
+\mathrm{reduction}=1-\frac{S_{\mathrm{compressed}}}{S_{\mathrm{source}}}.
 \]
 
-For symmetric signed \(b\)-bit quantization, a common scale is
+Always report actual file bytes, not only theoretical bits per weight.
+
+## 3. Group-wise affine quantization
+
+For group g with scale s_g and zero point z_g:
 
 \[
-s=\frac{\max_i |w_i|}{2^{b-1}-1},
-\qquad
-q_i=\operatorname{clip}\left(\operatorname{round}(w_i/s),
--2^{b-1},2^{b-1}-1\right).
+q_i=\operatorname{clip}\left(
+\operatorname{round}(w_i/s_g)+z_g,
+q_{\min},q_{\max}
+\right),
 \]
-
-The nominal packed payload is approximately
 
 \[
-S_{\mathrm{payload}}=\left\lceil\frac{N b}{8}\right\rceil
-\text{ bytes}
+\hat w_i=s_g(q_i-z_g).
 \]
 
-for \(N\) values. Real files are larger because they also store scales, zero-points, block metadata, alignment and tensor metadata.
+Group size controls the trade-off between scale metadata, local dynamic range and quantization error. The exact LCQPK12/LCQEX18 formula must be taken from the real encoder implementation; this generic equation is a baseline, not a claim about those internal formats.
 
-## 3. Group-wise quantization
+## 4. Activation-weighted distortion
 
-A single scale for a large tensor can be dominated by outliers. Divide a tensor into groups \(G_k\), and calculate a scale for each group:
+For a linear layer Y=XW and quantized weights W_hat:
 
 \[
-s_k=\frac{\max_{i\in G_k}|w_i|}{2^{b-1}-1},
-\qquad
-\hat w_i=s_k q_i,\quad i\in G_k.
+\Delta W=\hat W-W,
 \]
-
-If each group contains \(g\) values and each scale occupies \(s_{\mathrm{bytes}}\) bytes, an approximate storage estimate is
-
-\[
-S\approx \left\lceil\frac{Nb}{8}\right\rceil+
-\left\lceil\frac{N}{g}\right\rceil s_{\mathrm{bytes}}+
-S_{\mathrm{other\ metadata}}.
-\]
-
-Smaller groups can reduce local quantization error but increase scale overhead and can reduce kernel efficiency. Group size must therefore be benchmarked, not assumed.
-
-## 4. Activation-aware distortion
-
-Weight-only mean-squared error is not always a good proxy for layer output error. For calibration inputs \(X\), let \(\Delta W=\hat W-W\). The average linear-layer output error is
 
 \[
 D_X=\frac{1}{n}\|X\Delta W\|_F^2
-=\operatorname{tr}\left(\Delta W^T
-\left(\frac{X^T X}{n}\right)\Delta W\right).
+=\operatorname{tr}(\Delta W^TC_X\Delta W),
+\quad C_X=\frac{X^TX}{n}.
 \]
 
-Define the activation covariance
+This measures the effect of weight error on layer outputs under calibration activations. It is more useful than weight-only MSE, but still requires held-out task evaluation.
+
+## 5. Sensitivity-aware bit allocation
+
+Let D_i(b) be measured activation-weighted distortion for tensor group i at bit width b. Allocate bits by minimizing:
 
 \[
-C_X=\mathbb{E}[x^T x].
+\min_{\{b_i\}}\sum_i\lambda_iN_iD_i(b_i)
 \]
 
-Then the expected output distortion is proportional to
+subject to:
 
 \[
-D_X=\operatorname{tr}(\Delta W^T C_X\Delta W).
+\sum_iS_i(b_i)\le B_W.
 \]
 
-This weights errors by how strongly the corresponding input channels are used. The project should collect calibration statistics with llama.cpp's importance-matrix tooling and use representative, licence-compatible, privacy-safe text. Calibration data must not contain private prompts unless the operator explicitly chooses to use them.
-
-## 5. Activation-aware channel scaling
-
-For a linear map \(Y=XW\), any invertible diagonal matrix \(D\) gives an equivalent floating-point factorization:
+The marginal value of adding precision is:
 
 \[
-Y=XW=(XD^{-1})(DW).
+\rho_i=
+\frac{\lambda_iN_i[D_i(b)-D_i(b+\Delta b)]}
+{S_i(b+\Delta b)-S_i(b)}.
 \]
 
-A channel scale can move quantization difficulty between activations and weights without changing the pre-quantization product. A useful search family is
+High-sensitivity tensors receive more bits when the measured quality improvement per additional byte is high. For Qwen4, the public Q4 reference provides a starting policy: retain hc_*, ssm_beta, ssm_alpha and ple_conv1d at BF16 and use Q5_0 for the per-layer token embedding tensor. PocketVPS must validate this policy on its own reference and runtime.
+
+## 6. Output and distribution fidelity
+
+Layer relative error:
 
 \[
-d_j(\alpha)=
-\frac{\left(\max |X_{:,j}|+\epsilon\right)^\alpha}
-{\left(\max |W_{j,:}|+\epsilon\right)^{1-\alpha}},
-\qquad 0\le\alpha\le1.
+e_l=\frac{\|Y_l^{\mathrm{ref}}-Y_l^{\mathrm{compressed}}\|_2}
+{\|Y_l^{\mathrm{ref}}\|_2+\epsilon}.
 \]
 
-The best \(\alpha\) and scale must be selected on calibration data, then evaluated on held-out data. AWQ and SmoothQuant are important prior methods for this family of activation-aware transformations. The project must not assume that a scale derived for one architecture or backend is valid for another.
-
-## 6. Second-order sensitivity
-
-Near a reference parameter vector \(w\), a loss change can be approximated by
+Logit distribution divergence:
 
 \[
-\Delta\mathcal{L}\approx
-g^T\Delta w+\frac{1}{2}\Delta w^T H\Delta w.
+D_{KL}(P_{\mathrm{ref}}\|P_{\mathrm{compressed}})
+=\sum_jP_{\mathrm{ref},j}
+\log\frac{P_{\mathrm{ref},j}}{P_{\mathrm{compressed},j}}.
 \]
 
-Near a local optimum, the first-order term may be small. The Hessian \(H\) then describes how sensitive the loss is to perturbations. GPTQ uses an approximate second-order formulation to guide post-training quantization.
-
-A cheaper diagonal proxy is the empirical Fisher:
+Top-1 agreement:
 
 \[
-F_i=\mathbb{E}_{x}\left[
-\left(\frac{\partial\log p_\theta(x)}{\partial w_i}\right)^2
-\right],
-\qquad
-D_F\approx\sum_i F_i(w_i-\hat w_i)^2.
+A_{\mathrm{top1}}=
+\frac{1}{T}\sum_{t=1}^{T}
+\mathbf{1}\left[
+\arg\max P_{\mathrm{ref},t}
+=
+\arg\max P_{\mathrm{compressed},t}
+\right].
 \]
 
-This project can begin with activation covariance and calibration error, then add Fisher/Hessian estimates only where compute permits. Do not label an unmeasured heuristic as a true Hessian-aware quantizer.
+Zero tensor reconstruction error is not required for useful quantization; however, any claimed quality preservation must be supported by layer, logits and task-level tests. A small KL on a few tokens is not a proof of equal reasoning ability.
 
-## 7. Mixed-precision bit allocation
-
-Different layers, channels and experts have different sensitivity. Let \(N_l\) be the number of parameters in group \(l\), \(b_l\) its bit width, and \(D_l(b_l)\) its measured normalized distortion. A constrained allocation is
-
-\[
-\min_{b_l\in\mathcal{B}}\quad
-\sum_l \lambda_l N_l D_l(b_l)
-\]
-
-subject to
-
-\[
-\sum_l \left(\frac{N_l b_l}{8}+S_l^{\mathrm{metadata}}\right)
-\le B_W.
-\]
-
-The marginal value of upgrading a group from \(b\) to \(b+\Delta b\) is
-
-\[
-\rho_l=
-\frac{\lambda_l N_l[D_l(b)-D_l(b+\Delta b)]}
-{S_l(b+\Delta b)-S_l(b)}.
-\]
-
-A high \(\rho_l\) means that extra bits buy a larger reduction in measured distortion. A greedy \(\rho_l\) planner is a useful baseline; a multiple-choice knapsack solver can be used when a more exact allocation is required. Distortion curves must come from measurements, not invented constants.
-
-Recommended policy to test:
-- Keep embeddings, normalization tensors, output heads and routing-critical tensors at higher precision when validation shows they are sensitive.
-- Quantize large matrix tensors group-wise.
-- Allocate more bits to layers with higher calibration-weighted distortion or task regression.
-- Store the chosen precision per tensor in a machine-readable manifest.
-
-## 8. Residual and low-rank representations
-
-A low-rank approximation writes
-
-\[
-W\approx U_r\Sigma_rV_r^T,
-\qquad
-E_r=W-U_r\Sigma_rV_r^T.
-\]
-
-The relative residual energy is
-
-\[
-\eta_r=\frac{\|E_r\|_F^2}{\|W\|_F^2+\epsilon}.
-\]
-
-This is useful only when the factorized representation plus residual metadata is smaller and faster on the target kernel. It is not automatically a win on a CPU-only phone.
-
-A base-plus-correction representation can be written as
-
-\[
-W=\hat W_{\mathrm{base}}+R.
-\]
-
-The base is quantized; selected high-sensitivity corrections may be stored at higher precision. Every logical source element must still have a defined representation. If corrections are omitted, the result is an approximation, not lossless recovery.
-
-## 9. Distillation and quality recovery
-
-When a teacher model is available, a student can be optimized using a combination of task loss, teacher-distribution matching and hidden-state alignment:
-
-\[
-\mathcal{L}=
-\lambda_{\mathrm{CE}}\mathcal{L}_{\mathrm{CE}}+
-\lambda_{\mathrm{KL}}T^2
-D_{\mathrm{KL}}\left(
-p_T^{(T)}\parallel p_S^{(T)}
-\right)+
-\lambda_H\sum_l
-\|h_l^T-P_lh_l^S\|_2^2.
-\]
-
-Here \(T\) is the distillation temperature and \(P_l\) aligns hidden dimensions if required. Distillation requires training data, compute and a teacher; it is not a free post-processing step and cannot guarantee identical intelligence.
-
-## 10. Mixture-of-Experts integrity
-
-For a MoE router with logits \(g(x)\),
-
-\[
-p(e\mid x)=\operatorname{softmax}(g(x))_e,
-\qquad
-\mathcal{E}_k(x)=\operatorname{TopK}_e p(e\mid x).
-\]
-
-Sparse activation means only selected experts execute for a token. It does **not** mean the inactive experts can be deleted if the objective is to preserve the full model. The repository's invariant is:
-- retain every expert tensor and its stable expert ID;
-- preserve router-to-expert mappings;
-- allow expert paging or memory mapping;
-- record which experts were loaded for each benchmark;
-- never equate active-parameter count with total model storage.
-
-## 11. KV-cache memory
-
-For a decoder with \(L\) layers, context length \(T\), \(H_{KV}\) key/value heads, head dimension \(d_h\), batch size \(B\), and \(s\) bytes per cache element:
-
-\[
-M_{KV}=2LTH_{KV}d_hBs.
-\]
-
-The factor 2 accounts for keys and values. Cache quantization can reduce this term, but it introduces a separate approximation error and must be validated independently from weight quantization.
-
-## 12. Runtime memory budget
-
-A conservative budget is
-
-\[
-M_{\mathrm{total}}=
-M_{\mathrm{weights}}+M_{KV}+M_{\mathrm{activations}}+
-M_{\mathrm{runtime}}+M_{\mathrm{reserve}}.
-\]
-
-Admission is allowed only when
-
-\[
-M_{\mathrm{total}}\le M_{\mathrm{available}}.
-\]
-
-The reserve protects the OS, UI, networking, allocator fragmentation and temporary spikes. A model that fits only when reserve is zero is not a reliable mobile deployment.
-
-## 13. Throughput and energy limits
-
-A roofline-style upper bound is
-
-\[
-P\le\min(P_{\mathrm{compute}}, BW_{\mathrm{memory}}\cdot AI),
-\]
-
-where \(AI\) is arithmetic intensity. For decode workloads that repeatedly read large weights, memory bandwidth can dominate. A simple lower-bound estimate for token time is
-
-\[
-t_{\mathrm{token}}\gtrsim
-\frac{\text{bytes moved per token}}{BW_{\mathrm{effective}}}.
-\]
-
-Real performance also depends on cache reuse, kernel efficiency, thread scheduling, thermal throttling and context length. Benchmark sustained tokens/s, not only a short peak.
-
-## 14. Quality and coverage are separate gates
-
-Structural coverage is
+## 7. Full inventory coverage
 
 \[
 C_{\mathrm{tensor}}=
-\frac{\#\text{source tensors represented}}
-{\#\text{source tensors}},
+\frac{N_{\mathrm{represented\ tensors}}}
+{N_{\mathrm{source\ tensors}}},
 \qquad
 C_{\mathrm{element}}=
-\frac{\sum\text{represented logical elements}}
-{\sum\text{source logical elements}}.
+\frac{N_{\mathrm{represented\ logical\ elements}}}
+{N_{\mathrm{source\ logical\ elements}}}.
 \]
 
-The structural gate requires both values to equal 1.0 and all expert IDs to remain mapped. This proves manifest coverage only; it does not prove numerical fidelity.
+The project source inventory is 1,466 tensors and 56,823,261,843 logical elements. Both coverage measures must reach 1.0. Coverage is a structural property and must not be presented as a quality score.
 
-Numerical and task-quality gates include:
-- relative reconstruction error per layer;
-- held-out perplexity change, \(\Delta\mathrm{PPL}\);
-- KL divergence of teacher and quantized logits;
-- instruction-following, coding and reasoning evaluation;
-- end-to-end latency and thermal stability.
+## 8. Qwen4 memory model
 
-For a token sequence, perplexity is
+For QSA KV cache:
 
 \[
-\mathrm{PPL}=
-\exp\left(-\frac{1}{N}\sum_{i=1}^{N}
-\log p(x_i\mid x_{<i})\right).
+M_{\mathrm{QSA,KV}}=
+2L_{\mathrm{QSA}}TH_{KV}d_hBs,
 \]
 
-**Acceptance rule:** never trade a failed tensor-coverage gate for a better compression ratio. Only compare quality after structural coverage is complete.
+where L_QSA is the number of QSA layers, T is cached sequence length, H_KV is the KV-head count, d_h is head dimension, B is batch size and s is bytes per cache element.
 
-## 15. Research references
+GDN uses recurrent state rather than a conventional per-token full KV cache for each GDN layer. Its state size and precision must be measured from the actual implementation.
 
-See [REFERENCES.md](REFERENCES.md) for the source papers and implementation documentation behind AWQ, GPTQ, SmoothQuant and llama.cpp importance matrices.
+For MoE, the hot expert cache is bounded:
+
+\[
+\sum_{e\in\mathcal{C}}S_e\le B_{\mathrm{expert-cache}}.
+\]
+
+All expert weights remain on storage; only the currently selected experts are resident.
+
+Total memory:
+
+\[
+M_{\mathrm{total}}=
+M_{\mathrm{hot\ weights}}+M_{\mathrm{PLE,hot}}+
+M_{\mathrm{QSA,KV}}+M_{\mathrm{GDN,state}}+
+M_{\mathrm{activations}}+M_{\mathrm{runtime}}+M_{\mathrm{reserve}}.
+\]
+
+## 9. Direct block execution
+
+For input blocks I_k:
+
+\[
+Y=XW\approx\sum_kX_{[:,I_k]}\hat W_{[I_k,:]}.
+\]
+
+LCQE must read, verify and execute a bounded block, not expand the complete W matrix. Measure storage page-in, decode, kernel and accumulation time separately.
+
+## 10. Compression quality objective
+
+The practical target is:
+
+\[
+\min S_{\mathrm{compressed}}
+\]
+
+subject to:
+- complete tensor and expert coverage;
+- decoder correctness;
+- all 40 layers executing;
+- reference-level reasoning/coding/Vietnamese/English quality within declared tolerances;
+- RG406V memory, thermal and latency constraints.
+
+“Zero intelligence loss” is an objective to test, not a property that can be guaranteed by a compression formula alone.
