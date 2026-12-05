@@ -43,7 +43,7 @@ llama.cpp provides an importance-matrix utility. Its current command-line option
 
 ### Stage D — Generate candidate encodings
 
-Generate a controlled set of candidate formats supported by the architecture and backend, for example:
+Use tools/gguf_quantize.py to invoke llama-imatrix and llama-quantize reproducibly. It accepts either a local calibration text file or an existing importance matrix, records input/output hashes and file sizes, and refuses to overwrite output by default. Generate a controlled set of candidate formats supported by the architecture and backend, for example:
 - 8-bit and 6-bit variants for quality-sensitive tensors;
 - 5-bit and 4-bit group-wise variants for general dense matrices;
 - 3-bit or 2-bit variants only as experimental candidates requiring stronger validation.
