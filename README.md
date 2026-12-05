@@ -128,3 +128,7 @@ Start with the [Qwen4-35B-A3B technical brief](docs/GROK_FOR_BUILDERS_PITCH.md),
 ## SpiralDrive V34 — exact-residual research (2026-12-06)
 
 **Read the [V34 research contract](research/spiral_v34/DESIGN.md) before continuing compression research.** The 1 GB complete-archive target requires 0.1407874 bits/logical element including side information. V34 requires exact original word reconstruction. [Policy](research/spiral_v34/policy.json) and [reference codec](research/spiral_v34/convective_codec_v34.py) are isolated experiments, not production. Six real BF16 sample tiles passed exact recovery at 11.42333 effective bpp; the 1 GB target was not met. The active coverage writer and inference gate are unchanged. Do not interpret historical snapshots above as current telemetry.
+
+## SpiralDrive V35 — Quantum Matrix Flow (2026-12-06)
+
+The [V35 research design](research/spiral_v35/DESIGN.md) and [policy](research/spiral_v35/policy.json) continue V34's exact-bit, inclusive 1 GB archive objective. Implemented classical reversible CNOT/Haar transforms, Walsh-Hadamard predictors and rANS field coding. Six original BF16 tiles recovered exactly at 10.58912150 bpp (7.30% smaller than V34); direct field splitting won on all six. Real H256 coefficient-only rates as low as 0.09375 bpp caused about 98% weight error without residuals; corrected archives exceeded 10 bpp. 11 reference tests passed; full-model quality, native speed and 1 GB remain unverified. Experimental only; no production codec change. See the V34 contract before continuing.

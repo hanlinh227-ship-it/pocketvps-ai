@@ -1,0 +1,66 @@
+{
+  "version": "V35",
+  "name": "Quantum Matrix Flow",
+  "parent": "V34",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_total_bytes": 1000000000,
+  "tile_budget_bytes": 900000000,
+  "global_overhead_budget_bytes": 100000000,
+  "target_total_bits_per_element": 0.14078741241753462,
+  "target_tile_bits_per_element": 0.12670867117578116,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "matrix_modes": [
+    "raw",
+    "split",
+    "cnot8",
+    "haar8",
+    "hadamard_dc",
+    "hadamard_top2",
+    "cnot8_both"
+  ],
+  "rans_scale": 4096,
+  "max_raw_tile_bytes": 262144,
+  "planned_index_bytes": 16,
+  "spectral_group": 256,
+  "spectral_ranks": [
+    1,
+    2,
+    4
+  ],
+  "evidence": {
+    "tested_distinct_words": 786432,
+    "exact_wrong_words": 0,
+    "unit_tests_passed": 11,
+    "v34_bytes": 1122959,
+    "v35_bytes": 1040953,
+    "v35_bpp": 10.589121500651041,
+    "saving_vs_v34_pct": 7.302670890032495,
+    "spectral_candidate_count": 6,
+    "spectral_target_met": false,
+    "target_met": false,
+    "native_verified": false,
+    "full_model_verified": false
+  },
+  "next": "Measure cross-expert conditional entropy and exact residual cost on stratified verified source tiles; only adopt real byte savings with exact source equality."
+}
