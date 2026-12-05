@@ -57,6 +57,10 @@ The intended LCQE path computes from compressed blocks or bounded decoded tiles,
 
 MTP is a separate one-layer head used for speculative decoding. It must not be used to hide errors in the base forward path. Integrate it only after all 40 base layers and ordinary generation pass.
 
+## 7. External algorithms to benchmark on Qwen4
+
+Use the detailed comparison and formulas in [QWEN4_ULTRA_LOW_BIT_RESEARCH.md](QWEN4_ULTRA_LOW_BIT_RESEARCH.md). The principal candidates are SpQR-style outlier residuals, QuIP#-style Hadamard/E8 vector quantization, AQLM additive codebooks and KIVI-style 2-bit QSA KV-cache quantization. They are unverified on Qwen4-35B-A3B and the RG406V until the exact tensors, decoder and ARM64 kernel pass reference tests.
+
 ## 8. Acceptance
 
 The goal is the lowest precision that passes:
