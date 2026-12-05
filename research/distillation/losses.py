@@ -129,6 +129,8 @@ def combined_causal_distillation_loss(
     )
     shifted_logits = student_logits[:, :-1, :].contiguous().float()
     shifted_labels = labels[:, 1:].contiguous().to(shifted_logits.device)
+    if not torch.any(shifted_labels != -100):
+        raise ValueError("labels must contain at least one non-masked next-token target")
     ce = F.cross_entropy(
         shifted_logits.view(-1, shifted_logits.shape[-1]),
         shifted_labels.view(-1),
