@@ -158,7 +158,7 @@ Do not assume QAT is automatically better. It adds training complexity and shoul
 
 The TRL documentation and implementation provide an executable GKDTrainer and GKDConfig under trl.experimental.gkd. The documented API accepts a student, teacher, chat-message dataset and GKD parameters.
 
-The repository includes an experimental PocketVPS wrapper at research/distillation/train_gkd.py. It uses the upstream trainer rather than claiming to have reimplemented GKD.
+The repository includes an experimental PocketVPS wrapper at research/distillation/train_gkd.py. It uses the upstream trainer rather than claiming to have reimplemented GKD. For different-tokenizer teachers, the repository also includes a local teacher-response generator and a sequence-level SFT path.
 
 - Guide: https://github.com/huggingface/trl/blob/main/docs/source/gkd_trainer.md
 - Trainer: https://github.com/huggingface/trl/blob/main/trl/experimental/gkd/gkd_trainer.py
@@ -200,6 +200,8 @@ Compare:
 The first two are public model checkpoints, not PocketVPS training results.
 
 ### Experiment B — Offline sequence KD
+
+Use research/distillation/generate_teacher_data.py to call a local OpenAI-compatible teacher endpoint. The generator defaults to loopback, records prompt hashes and model provenance, supports resume, and requires explicit opt-in plus HTTPS for remote endpoints. Then use research/distillation/train_sequence_kd.py, which applies TRL SFTTrainer to teacher-generated prompt/completion pairs using the student's tokenizer.
 
 1. Select an approved teacher and a task-balanced prompt set.
 2. Generate teacher answers offline.
