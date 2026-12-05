@@ -40,7 +40,7 @@ class CompressionPlannerTests(unittest.TestCase):
         ]
         result = allocate_bits(
             layers,
-            budget_bytes=3 * 1024 * 1024,
+            budget_bytes=int(2.8 * 1024 * 1024),
             group_size=128,
             allowed_bits=(2, 4, 8),
         )
