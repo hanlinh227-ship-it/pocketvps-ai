@@ -112,7 +112,7 @@ The fact that only about 3B main parameters are active per token does not make t
 
 ## 5. Multimodal scope
 
-Qwen4-35B-A3B is documented as accepting native text, image and video inputs through its vision-enabled model stack. The current RG406V project evidence is for the text forward path, tokenizer, PLE, GDN, QSA and MoE execution. The vision encoder, multimodal projector and image/video preprocessing path have not yet been integrated or validated on RG406V. They must remain part of the source model inventory if full multimodal preservation is a project goal; they are not to be silently dropped.
+Qwen4-35B-A3B is documented as accepting native text, image and video inputs through its vision-enabled model stack. The ViT encodes images as 16×16 patches, merges 2×2 spatial patches into visual tokens, and processes video at a documented 2 frames per second with consecutive sampled frames paired. The public BF16 mmproj reference is about 903 MB. The current RG406V project evidence is for the text forward path, tokenizer, PLE, GDN, QSA and MoE execution. The vision encoder, multimodal projector and image/video preprocessing path have not yet been integrated or validated on RG406V. They must remain part of the source model inventory if full multimodal preservation is a project goal; they are not to be silently dropped.
 
 ## 6. Project tokenizer and generation requirements
 
