@@ -47,6 +47,19 @@ def prompt_fingerprint(messages: list[dict[str, str]]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def request_fingerprint(
+    messages: list[dict[str, str]], model: str, temperature: float, max_tokens: int
+) -> str:
+    request = {
+        "messages": messages,
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
+    encoded = json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def is_loopback_host(hostname: str | None) -> bool:
     if not hostname:
         return False
@@ -79,6 +92,8 @@ def read_prompts(path: Path) -> list[list[dict[str, str]]]:
             if not raw.strip():
                 continue
             item = json.loads(raw)
+            if not isinstance(item, dict):
+                raise ValueError(f"line {line_number}: each prompt record must be a JSON object")
             if "messages" in item:
                 messages = validate_messages(item["messages"], line_number)
             elif isinstance(item.get("prompt"), str) and item["prompt"].strip():
@@ -101,7 +116,7 @@ def load_existing_fingerprints(path: Path) -> set[str]:
                 continue
             try:
                 item = json.loads(raw)
-                value = item.get("provenance", {}).get("prompt_sha256")
+                value = item.get("provenance", {}).get("request_sha256")
                 if isinstance(value, str):
                     fingerprints.add(value)
             except json.JSONDecodeError as exc:
@@ -187,7 +202,8 @@ def main() -> int:
     with args.output_jsonl.open("a", encoding="utf-8") as output:
         for index, messages in enumerate(prompts, start=1):
             fingerprint = prompt_fingerprint(messages)
-            if fingerprint in existing:
+            request_hash = request_fingerprint(messages, args.model, args.temperature, args.max_tokens)
+            if request_hash in existing:
                 skipped += 1
                 continue
 
@@ -221,6 +237,7 @@ def main() -> int:
                     "teacher_model_requested": args.model,
                     "teacher_model_returned": returned_model,
                     "prompt_sha256": fingerprint,
+                    "request_sha256": request_hash,
                     "temperature": args.temperature,
                     "max_tokens": args.max_tokens,
                     "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -229,7 +246,7 @@ def main() -> int:
             }
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
             output.flush()
-            existing.add(fingerprint)
+            existing.add(request_hash)
             generated += 1
             print(f"Generated {generated} teacher response(s); processed prompt {index}/{len(prompts)}")
 
