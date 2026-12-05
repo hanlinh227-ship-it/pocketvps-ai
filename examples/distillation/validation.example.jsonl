@@ -1,1 +1,0 @@
-{"messages":[{"role":"user","content":"A model has 2 billion weights stored at 4 bits each. What is the approximate raw weight payload in decimal gigabytes, before metadata?"},{"role":"assistant","content":"The raw payload is 2,000,000,000 times 4 divided by 8 bytes, which is 1,000,000,000 bytes, or approximately 1.0 GB before metadata."}]}
