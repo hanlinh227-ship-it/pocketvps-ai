@@ -5,6 +5,7 @@ from pathlib import Path
 
 from research.distillation.generate_teacher_data import (
     prompt_fingerprint,
+    request_fingerprint,
     read_prompts,
     validate_endpoint,
 )
@@ -46,6 +47,13 @@ class DistillationDataTests(unittest.TestCase):
     def test_prompt_fingerprint_is_stable(self):
         messages = [{"role": "user", "content": "hello"}]
         self.assertEqual(prompt_fingerprint(messages), prompt_fingerprint(messages))
+
+    def test_request_fingerprint_includes_teacher_settings(self):
+        messages = [{"role": "user", "content": "hello"}]
+        first = request_fingerprint(messages, "teacher-a", 0.2, 256)
+        self.assertEqual(first, request_fingerprint(messages, "teacher-a", 0.2, 256))
+        self.assertNotEqual(first, request_fingerprint(messages, "teacher-b", 0.2, 256))
+        self.assertNotEqual(first, request_fingerprint(messages, "teacher-a", 0.7, 256))
 
     def test_read_prompts_accepts_messages_and_prompt(self):
         with tempfile.TemporaryDirectory() as directory:
