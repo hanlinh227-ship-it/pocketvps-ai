@@ -1,0 +1,2 @@
+{"prompt":"Explain the difference between quantization and knowledge distillation in a concise technical answer."}
+{"messages":[{"role":"system","content":"Answer clearly and show the key equation when useful."},{"role":"user","content":"Estimate the raw storage for a 1.5 billion parameter model at 4 bits per parameter, before metadata."}]}
