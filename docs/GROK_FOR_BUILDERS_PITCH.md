@@ -99,7 +99,7 @@ The 20B PLE table is a central storage challenge. The 36-token project test reso
 
 ### 5.5 Full generation
 
-The current recovered state has reached 18/40 forward layers. The final normalization, LM head, full logits path, sampling, stop/EOS and complete text generation remain incomplete. The runtime requirement is no artificial generation cap (n_predict=-1, reasoning_budget=-1), subject to physical memory and context limits.
+The current recovered state has reached 18/40 forward layers. The final normalization, LM head, full logits path, sampling, stop/EOS and complete text generation remain incomplete. The public repository currently contains the technical specifications, project-state evidence, helper utilities and a Rust gateway prototype; the active RG406V LCQE encoder/kernel source has not yet been published here as a reproducible build. The runtime requirement is no artificial generation cap (n_predict=-1, reasoning_budget=-1), subject to physical memory and context limits.
 
 ## 6. Progress snapshot
 
