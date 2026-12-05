@@ -69,3 +69,79 @@ Publish per-tensor actual bytes, effective bits, coverage, hashes and operator p
 ## Research lineage
 
 Existing project references: [mathematical design](MATHEMATICAL_DESIGN.md), [advanced transforms](ADVANCED_TRANSFORMS.md), [LCQE execution](LCQE_EXECUTION_ENGINE.md), [benchmark protocol](BENCHMARK_PROTOCOL.md), [references](REFERENCES.md). AWQ, GPTQ, SmoothQuant and quantization-aware recovery are external research foundations, not claimed inventions or verified implementations of our internal codecs. The public model and exact revision/licence must be verified before publishing any derived weights.
+
+
+## Low-bit methods to test specifically on Qwen4
+
+The following are established external methods. They are candidates for Qwen4 tensor groups, not proof that their published results transfer to Qwen4 or the RG406V. Do not import a GPU-only kernel into the T820 runtime without a compatible ARM implementation.
+
+| Method | Published mechanism | Qwen4 experiment | Current status |
+|---|---|---|---|
+| AWQ | Activation-aware channel scaling and low-bit weight quantization | Compare calibrated Q4/Q3 expert and projection groups | External reference; Qwen4/RG406V parity not tested |
+| GPTQ | Approximate second-order reconstruction during post-training quantization | Use sensitivity/Hessian-informed allocation for expert matrices | External reference; custom LCQE integration not verified |
+| SpQR | Quantize most weights to 3–4 bits and store outlier weights separately at higher precision | Isolate Qwen4 expert and projection outliers into sparse high-precision residual blocks | External reference; no Qwen4 result yet |
+| QuIP# | Randomized Hadamard incoherence processing plus E8 lattice vector codebooks at extreme low bit rates | Test transformed Qwen4 matrix blocks with indexed codebooks and fused inverse transform | Research candidate; ARM decode cost unknown |
+| AQLM | Additive vector codebooks; groups of 8–16 weights represented as sums of code vectors | Test 2-bit/1-bit effective-rate codebooks on selected expert matrices | Research candidate; upstream documented model-family support does not establish Qwen4 compatibility |
+| HQQ | Half-quadratic quantization with 1/2/3/4/8-bit options | Reference only for candidate low-bit parameter fitting | Published Transformers support lists CUDA/XPU; no T820 ARM kernel assumed |
+| KIVI | Asymmetric 2-bit KV quantization: keys per-channel, values per-token | Evaluate only the QSA KV cache; preserve GDN recurrent state separately | External KV-cache method; Qwen4 adaptation and ARM implementation unverified |
+
+### Candidate mathematical forms
+
+**SpQR-style outlier residual**
+
+\[
+W \approx Q(W\odot(1-M)) + R_{\mathrm{outlier}},
+\]
+
+where M marks outlier coordinates, Q is the low-bit quantizer and R_outlier stores selected values at higher precision. The sparse index and residual bytes must be included in the effective rate.
+
+**QuIP#-style transform and vector codebook**
+
+\[
+\tilde W=H W,\qquad
+\hat W=H^{-1}Q_{\mathrm{codebook}}(\tilde W),
+\]
+
+where H is a compatible orthogonal/Hadamard transform. The transform must be fused or amortized; otherwise the extra matrix operations may make ARM decode slower than it saves in storage.
+
+**AQLM-style additive codebooks**
+
+For a vector group g:
+
+\[
+W_g\approx\sum_{m=1}^{M}c_{m,k_m}.
+\]
+
+The storage rate must include all codebook indices, codebook tables, group headers and alignment. A nominal 1–2 bit label is not the true effective rate unless all metadata is counted.
+
+**KIVI-style asymmetric QSA cache**
+
+Keys are grouped and quantized per channel; values are grouped and quantized per token. The Qwen4 GDN layers use recurrent state and are not the same cache. Measure QSA cache error, attention output error and end-to-end logits independently.
+
+### Integration order
+
+1. Reproduce the Qwen4 public Q4_K_M + imatrix baseline.
+2. Reproduce the current LCQE 4-bit and 6-bit expert-matrix tests.
+3. Add SpQR-style outlier isolation to the same tensor groups and compare effective rate/error.
+4. Test QuIP#-style transforms or AQLM-style vector codebooks on a small fixed set of Qwen4 matrices.
+5. Test KIVI only on QSA KV cache, not on GDN recurrent state.
+6. Port only the winning decoder/kernel to ARM64 and benchmark on the RG406V.
+7. Lower the effective bit rate only when held-out reasoning, coding and Vietnamese/English quality remains within the declared Qwen4 reference threshold.
+
+No method in this table is currently claimed as implemented inside LCQPK12 or LCQEX18.
+
+## External papers and implementations
+
+- AWQ paper: https://arxiv.org/abs/2306.00978
+- GPTQ paper: https://arxiv.org/abs/2210.17323
+- SpQR paper / ICLR 2024: https://arxiv.org/abs/2306.03078
+- SpQR implementation: https://github.com/Vahe1994/SpQR
+- QuIP# paper: https://arxiv.org/abs/2402.04396
+- QuIP# implementation: https://github.com/Cornell-RelaxML/quip-sharp
+- AQLM paper: https://arxiv.org/abs/2401.06118
+- AQLM implementation: https://github.com/Vahe1994/AQLM
+- AQLM Transformers documentation: https://huggingface.co/docs/transformers/main/quantization/aqlm
+- HQQ Transformers documentation: https://huggingface.co/docs/transformers/main/quantization/hqq
+- KIVI paper: https://arxiv.org/abs/2402.02750
+- KIVI implementation: https://github.com/jy-yuan/KIVI
+
