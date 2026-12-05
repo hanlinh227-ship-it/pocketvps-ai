@@ -142,7 +142,20 @@ def main() -> int:
         "compression_ratio_input_over_output": input_size / output_size,
         "size_reduction_fraction": 1.0 - output_size / input_size,
         "elapsed_seconds": round(elapsed, 3),
-        "commands": [[Path(part).name if index == 0 else part for index, part in enumerate(cmd)] for cmd in commands],
+        "commands": [
+            {
+                "executable": Path(cmd[0]).name,
+                "arguments": [
+                    "<input>" if part == str(input_path) else
+                    "<output>" if part == str(output_path) else
+                    "<imatrix>" if imatrix_path and part == str(imatrix_path) else
+                    "<calibration>" if args.calibration and part == str(args.calibration.expanduser().resolve()) else
+                    part
+                    for part in cmd[1:]
+                ],
+            }
+            for cmd in commands
+        ],
         "validation_required": [
             "logical tensor and expert coverage audit",
             "model load and decoder parity check",
