@@ -169,3 +169,7 @@ The project is not asking to redistribute proprietary xAI model weights. Qwen4-3
 - llama.cpp Android build: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
 - llama.cpp quantizer: https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
 - llama.cpp importance matrix: https://github.com/ggml-org/llama.cpp/tree/master/tools/imatrix
+
+## Appendix — Ultra-low-bit Qwen4 research and execution record
+
+See [Qwen4 ultra-low-bit research and execution record](QWEN4_ULTRA_LOW_BIT_RESEARCH.md) for recovered LCQE V19–V22 measurements, historical codec integration blockers, actual bits-per-weight objectives, same-architecture quality recovery hypotheses, and parallel execution/recovery. Qwen4 remains the sole target; smaller-model distillation is outside the active scope. The proposed ultra-low-bit targets are not achieved results.
