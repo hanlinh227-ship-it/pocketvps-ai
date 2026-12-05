@@ -1,52 +1,94 @@
-# RG406V Reference Device Profile
+# RG406V — Qwen4-35B-A3B Target Device Profile
 
-This profile is a target-device specification, not a claim that PocketVPS has passed a complete device validation.
+## 1. Target hardware
 
-## Known hardware and software profile
-
-| Field | Reference value |
+| Field | Project target |
 |---|---|
 | Device | Anbernic RG406V |
 | SoC | Unisoc T820 |
 | OS | Android 13 |
 | RAM | 8 GB nominal |
-| Observed usable memory | Approximately 4.6 GiB in the reported session; varies with services and workload |
-| CPU architecture | ARM64 |
-| Privilege | Rootless; bootloader remains locked |
-| Initial runtime direction | Native ARM64 / Termux-compatible llama.cpp plus Rust supervisor |
+| Earlier observed usable RAM | about 4.78 GiB |
+| Latest recovered available RAM | 5.39 GB in the 2026-12-05 session |
+| Runtime environment | Rootless PRoot/Linux on Android |
+| Bootloader | Locked in the recovered project state |
+| Model | Qwen4-35B-A3B only |
 
-No device serial number, account identifier, ADB key, Wi-Fi credential or private log belongs in this repository.
+Available RAM varies with Android services, launcher, runtime, storage cache and workload. The reported values are historical snapshots, not fixed device capacity.
 
-## Engineering constraints
+## 2. Core hardware problem
 
-- Do not require root, bootloader unlocking, custom firmware or kernel modification.
-- Do not attempt unsupported overclocking or bypass vendor thermal controls.
-- Treat the observed available RAM as dynamic, not a fixed hardware guarantee.
-- Keep a memory reserve for Android, the launcher, networking and service recovery.
-- Use foreground-service behavior and persistent status reporting where required by Android.
-- Expect vendor-specific process suspension and battery optimization behavior.
+The Qwen4-35B-A3B official GGUF reference reports about 36.0 GB for Q4_K_M and about 21.9 GB resident in its tested environment. This is far beyond the RG406V's nominal RAM.
 
-## Practical model-size implications
+The RG406V must not load the entire model into memory. The project design is:
+- full tensor/expert inventory on local storage;
+- stable tensor and logical-element address map;
+- blockwise compressed reads;
+- direct compressed-weight matrix operations;
+- only current-layer and selected expert blocks in the hot cache;
+- PLE blocks accessed by indexed reads;
+- QSA KV cache and GDN recurrent state managed separately;
+- a hard reserve for Android and service processes.
 
-For \(N\) parameters at \(b\) bits, raw weight payload is approximately \(Nb/8\) bytes before metadata.
+## 3. Rootless operation
 
-Examples:
-- 1.7B parameters at 4 bits: approximately 0.85 GB decimal raw payload.
-- 7B parameters at 4 bits: approximately 3.5 GB decimal raw payload.
-- 35B parameters at 4 bits: approximately 17.5 GB decimal raw payload.
+The recovered project sessions used PRoot/Linux on Android while the bootloader remained locked. Root, custom firmware and bootloader unlock are not requirements of the current target architecture.
 
-These are storage estimates, not RAM estimates. Runtime memory also includes scales, KV cache, activations, allocator overhead, application memory and safety reserve. A 35B total-parameter MoE model with fewer active parameters per token still has a much larger total weight bank; it needs disk-backed expert paging or another explicit storage strategy. Paging from flash may make generation too slow for interactive use.
+The runtime must respect Android process lifecycle and vendor thermal controls. It must not require unsupported CPU overclocking or thermal-limit bypasses.
 
-## Benchmark protocol
+## 4. Resource admission
 
-For every run record:
-- Android build and runtime version;
-- available RAM before and during inference;
-- model name, revision, licence, quantization and checksum;
-- context length, batch size, thread count and backend flags;
-- first-token latency and sustained tokens/s over at least several minutes;
-- peak memory, temperature and throttling;
-- battery level and charging state;
-- quality metrics against the original or higher-precision baseline.
+Before admitting a generation step, estimate:
 
-A device is validated only for the exact model, quantization, context and runtime combination tested.
+\[
+M_{\mathrm{required}}=
+M_{\mathrm{hot\ weights}}+
+M_{\mathrm{PLE\ blocks}}+
+M_{\mathrm{QSA\ KV}}+
+M_{\mathrm{GDN\ state}}+
+M_{\mathrm{activations}}+
+M_{\mathrm{runtime}}+
+M_{\mathrm{reserve}}.
+\]
+
+Admit work only when the estimate fits measured available memory. The reserve must protect Android, network, allocator fragmentation and temporary allocations.
+
+When memory pressure rises:
+1. stop new background compression batches;
+2. evict only unreferenced cache blocks;
+3. keep in-use expert blocks pinned until the current kernel completes;
+4. reduce prefetch depth;
+5. checkpoint the compression/coverage state;
+6. report pressure rather than claiming the model is ready.
+
+## 5. Storage and I/O
+
+Measure real storage throughput and random-read latency. A memory-mapped file does not make storage reads free. Every page-in benchmark must record:
+- block size and bytes read;
+- cold and warm latency;
+- cache hit rate;
+- decode time;
+- kernel time;
+- page faults / I/O stalls;
+- peak resident memory.
+
+The PLE table and MoE expert bank are the main paging targets. Never remove an expert simply because it is inactive for the current token.
+
+## 6. Thermal and battery operation
+
+Use Android/vendor thermal state as the authority. PocketVPS may reduce worker concurrency, batch size, prefetch or background compression; it must not bypass thermal controls.
+
+The earlier V22 run reported 98% battery and 31.9°C during a particular batch session. That is a historical observation, not a current temperature guarantee.
+
+## 7. Device validation
+
+The RG406V is validated only when the exact Qwen4 build:
+- executes all 40 layers;
+- generates text end-to-end;
+- passes held-out quality tests;
+- stays within measured RAM reserve;
+- sustains operation without unacceptable thermal throttling;
+- survives screen-off, process restart and service recovery;
+- exposes only an authenticated local API.
+
+A successful small prompt or partial forward pass is not device validation.
