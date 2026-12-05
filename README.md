@@ -35,6 +35,9 @@ Phone / PC
 
 See:
 - [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
+- [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
+- [Resource-aware agent scheduler](docs/RESOURCE_SCHEDULER.md)
+- [Reproducible benchmark protocol](docs/BENCHMARK_PROTOCOL.md)
 - [Full-coverage compression pipeline](docs/COMPRESSION_PIPELINE.md)
 - [Integration and operations](docs/INTEGRATION_AND_OPERATIONS.md)
 - [RG406V reference profile](docs/RG406V_PROFILE.md)
@@ -60,6 +63,7 @@ Structural coverage and numerical quality are separate gates. The full-coverage 
 | Path | Purpose | Status |
 |---|---|---|
 | gateway/ | Rust local API gateway; forwards non-streaming model and chat requests | Prototype |
+| tools/gguf_quantize.py | llama.cpp GGUF + imatrix quantization wrapper | Implemented; not device-validated |
 | tools/compression_planner.py | Weight/KV memory estimator and mixed-bit planner | Implemented reference tool |
 | tools/coverage_audit.py | Logical tensor and expert mapping audit | Implemented reference tool |
 | docs/ | Math, pipeline, integration, device and security specifications | Available |
@@ -79,6 +83,14 @@ Estimate a model's memory (example dimensions only):
 ~~~
 python tools/compression_planner.py estimate --params 1700000000 --bits 4 --group-size 128 --layers 28 --context 2048 --kv-heads 8 --head-dim 128 --kv-bytes 2 --runtime-mib 512 --reserve-mib 512 --available-mib 4700
 ~~~
+
+Quantize a supported high-precision GGUF with a local calibration corpus (build the matching llama.cpp tools first):
+
+~~~
+python tools/gguf_quantize.py --input ./models/model-f16.gguf --output ./models/model-Q4_K_M.gguf --calibration ./private-calibration/calibration.txt --quant-type Q4_K_M --llama-imatrix ./build/bin/llama-imatrix --llama-quantize ./build/bin/llama-quantize --max-buffer-size-mib 256
+~~~
+
+The wrapper records hashes and size reduction, but the result must still pass coverage and held-out quality tests.
 
 Audit that an encoded manifest represents every source tensor:
 
