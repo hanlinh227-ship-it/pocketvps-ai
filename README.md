@@ -33,7 +33,10 @@ Phone / PC
        └── Local clients / authenticated LAN
 ~~~
 
+See the [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md) for the problem statement, research approach, current implementation evidence, validation plan and application-ready summary.
+
 See:
+- [Grok for Builders project brief](docs/GROK_FOR_BUILDERS_PITCH.md)
 - [Mathematical design](docs/MATHEMATICAL_DESIGN.md)
 - [Advanced tensor transformations](docs/ADVANCED_TRANSFORMS.md)
 - [LCQE compressed execution engine](docs/LCQE_EXECUTION_ENGINE.md)
