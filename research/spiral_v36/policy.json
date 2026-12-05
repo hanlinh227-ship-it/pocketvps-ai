@@ -1,0 +1,73 @@
+{
+  "version": "V36",
+  "name": "Shared Binary Matrix and family entropy",
+  "parent": "V35",
+  "status": "lab_only_not_admitted",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "revision": "849378c8db0d4537b7c6731738147378729d8920",
+  "manifest_sha256": "a427076a16ab9e5daf3027c19bc8813dba6f1ebcde0b51402280ec938d02054c",
+  "logical_elements": 56823261843,
+  "source_bytes": 113646523896,
+  "target_total_bytes": 1000000000,
+  "tile_budget_bytes": 900000000,
+  "global_overhead_budget_bytes": 100000000,
+  "target_total_bits_per_element": 0.14078741241753462,
+  "target_tile_bits_per_element": 0.12670867117578116,
+  "requirements": {
+    "exact_source_bits": true,
+    "all_addresses_retained": true,
+    "architecture_preserved": true,
+    "no_fallback": true,
+    "no_external_weight_oracle": true,
+    "no_cloud_inference": true,
+    "all_side_information_counted": true,
+    "no_full_model_materialization": true,
+    "approximate_candidate_production_allowed": false
+  },
+  "runtime": {
+    "production_enabled": false,
+    "minimum_ram_mib": 3072,
+    "maximum_battery_temp_c": 40,
+    "minimum_free_disk_gib": 15
+  },
+  "max_raw_tile_bytes": 262144,
+  "maximum_pair_tiles": 2,
+  "maximum_table_group_tiles": 8,
+  "planned_global_index_bytes_per_tile": 16,
+  "exact_bit_research_choice": "family_conditioned_shared_tables",
+  "evidence": {
+    "tested_distinct_words": 1048576,
+    "wrong_words": 0,
+    "unit_tests_passed": 9,
+    "baseline_bytes": 1388407,
+    "pair_mode_admitted_count": 0,
+    "mixed_family_bytes": 1435922,
+    "family_selected_bytes": 1386838,
+    "family_bpp": 10.580734252929688,
+    "family_saving_pct": 0.11300720898122812,
+    "family_results": [
+      {
+        "family": "ple",
+        "baseline_bytes": 345978,
+        "shared_bytes": 345783,
+        "saving_pct": 0.056361965211660855
+      },
+      {
+        "family": "down_proj",
+        "baseline_bytes": 694604,
+        "shared_bytes": 693417,
+        "saving_pct": 0.1708887366038779
+      },
+      {
+        "family": "gate_up_proj",
+        "baseline_bytes": 347825,
+        "shared_bytes": 347638,
+        "saving_pct": 0.053762668008337525
+      }
+    ],
+    "target_met": false,
+    "native_verified": false,
+    "full_model_verified": false
+  },
+  "next": "Stratify additional verified source tiles by role/layer; test exponent center normalization and conditional coding against exact V36 family baseline. Never change production from these samples."
+}
