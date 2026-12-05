@@ -14,6 +14,7 @@ from typing import Any
 
 
 MIB = 1024 * 1024
+DEFAULT_QUANTUM_BYTES = MIB // 4
 
 
 def _positive_int(name: str, value: int) -> int:
@@ -101,7 +102,7 @@ def allocate_bits(
     allowed_bits: tuple[int, ...] = (2, 3, 4, 5, 6, 8),
     scale_bytes: int = 2,
     zero_point_bytes: int = 0,
-    quantum_bytes: int = MIB,
+    quantum_bytes: int = DEFAULT_QUANTUM_BYTES,
 ) -> dict[str, Any]:
     """Choose a precision per layer using multiple-choice DP.
 
