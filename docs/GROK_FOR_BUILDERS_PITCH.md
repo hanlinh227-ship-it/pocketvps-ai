@@ -381,6 +381,8 @@ PocketVPS is extending compression research beyond reducing bits per parameter. 
 ### PocketVPS implementation
 
 The repository now contains:
+- research/distillation/generate_teacher_data.py — local-first teacher response generation with provenance, resume support and explicit remote-endpoint opt-in;
+- research/distillation/train_sequence_kd.py — sequence-level SFT for teacher-generated text, including different tokenizer families;
 - research/distillation/train_gkd.py — an experimental wrapper around the upstream TRL GKD trainer;
 - research/distillation/losses.py — masked forward-KL, reverse-KL and generalized-JSD reference objectives;
 - tokenizer compatibility validation for direct logit-level distillation;
