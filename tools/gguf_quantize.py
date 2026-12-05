@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -54,7 +55,6 @@ def main() -> int:
     parser.add_argument("--llama-quantize", default="llama-quantize")
     parser.add_argument("--imatrix-output", type=Path, default=None)
     parser.add_argument("--max-buffer-size-mib", type=int, default=256)
-    parser.add_argument("--keep-split", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--report", type=Path, default=None)
     args = parser.parse_args()
@@ -71,6 +71,9 @@ def main() -> int:
         parser.error(f"output already exists (use --overwrite to replace): {output_path}")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_output = output_path.with_name(output_path.stem + ".partial" + output_path.suffix)
+    if temporary_output.exists():
+        parser.error(f"temporary output already exists; inspect or remove it first: {temporary_output}")
     quantize_exe = resolve_executable(args.llama_quantize)
     imatrix_path = None
     imatrix_exe = None
@@ -113,18 +116,17 @@ def main() -> int:
         "--imatrix", str(imatrix_path),
         "--max-buffer-size", str(args.max_buffer_size_mib),
     ]
-    if args.keep_split:
-        quantize_command.append("--keep-split")
     quantize_command.extend([
         str(input_path),
-        str(output_path),
+        str(temporary_output),
         args.quant_type,
     ])
     commands.append(quantize_command)
     run_command(quantize_command)
 
-    if not output_path.is_file() or output_path.stat().st_size == 0:
+    if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
         raise RuntimeError("llama-quantize did not produce a non-empty output GGUF")
+    os.replace(temporary_output, output_path)
 
     output_size = output_path.stat().st_size
     elapsed = time.perf_counter() - started
@@ -147,7 +149,7 @@ def main() -> int:
                 "executable": Path(cmd[0]).name,
                 "arguments": [
                     "<input>" if part == str(input_path) else
-                    "<output>" if part == str(output_path) else
+                    "<output>" if part == str(temporary_output) else
                     "<imatrix>" if imatrix_path and part == str(imatrix_path) else
                     "<calibration>" if args.calibration and part == str(args.calibration.expanduser().resolve()) else
                     part
