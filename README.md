@@ -26,8 +26,8 @@ The quality objective is **the lowest measured storage cost that passes Qwen4 re
 
 - Model ID: Qwen/Qwen4-35B-A3B
 - Official release notice: 2026-12-04
-- 35B main parameters, about 3B activated per token
-- about 20B PLE n-gram embedding parameters
+- 35B main parameters, about 3.8B activated per token in the HF release blog (the model card rounds this to 3B)
+- about 20.5B PLE n-gram embedding parameters
 - about 2B MTP parameters
 - 40 layers; 10 repeated blocks of 3 GDN layers and 1 QSA layer
 - 256 routed experts; top-8 routed plus 1 shared expert per token
