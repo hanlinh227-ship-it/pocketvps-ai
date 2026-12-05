@@ -73,7 +73,9 @@ Structural coverage and numerical quality are separate gates. The full-coverage 
 | tools/gguf_quantize.py | llama.cpp GGUF + imatrix quantization wrapper | Implemented; not device-validated |
 | tools/compression_planner.py | Weight/KV memory estimator and mixed-bit planner | Implemented reference tool |
 | tools/coverage_audit.py | Logical tensor and expert mapping audit | Implemented reference tool |
-| research/distillation/train_gkd.py | TRL GKD student-training wrapper | Experimental; no trained checkpoint yet |
+| research/distillation/generate_teacher_data.py | Local-first teacher response collection with provenance | Implemented; requires a running compatible teacher endpoint |
+| research/distillation/train_sequence_kd.py | Sequence-level SFT on teacher text | Experimental; no trained checkpoint yet |
+| research/distillation/train_gkd.py | TRL on-policy/token-level GKD wrapper | Experimental; requires matching tokenizers |
 | research/distillation/losses.py | Masked KL, reverse-KL and generalized-JSD losses | Implemented reference functions |
 | docs/ | Math, pipeline, integration, device and security specifications | Available |
 | tests/ | Unit tests for planner, coverage, quantization and distillation losses | Added; run locally before release |
