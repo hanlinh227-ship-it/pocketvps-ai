@@ -1,397 +1,171 @@
-# PocketVPS AI — Grok for Builders Project Brief
+# PocketVPS AI — xAI / Grok for Builders Technical Brief
 
-**Project:** PocketVPS AI  
-**Tagline:** Local AI. Any Device. Your Own VPS.  
+**Project:** Qwen4-35B-A3B on Anbernic RG406V  
 **Repository:** https://github.com/hanlinh227-ship-it/pocketvps-ai  
 **Builder:** Han Linh  
-**Stage:** Early-stage open-source prototype and research project
-
-> This brief is precise about maturity. The repository contains working reference utilities, a Rust gateway prototype, tests, mathematical design and implementation specifications. It does not yet contain a production Android VPS, a complete custom inference engine, or device-validated compression results.
-
----
+**Snapshot:** 2026-12-05  
+**Stage:** active prototype; partial compression coverage and partial forward execution
 
 ## 1. Executive summary
 
-PocketVPS AI is an open-source effort to make local AI agents practical on phones and ordinary computers. The project combines knowledge distillation, model quantization, sensitivity-aware precision allocation, low-memory block execution, resource-aware scheduling and a self-hosted API.
+PocketVPS AI is an attempt to run the complete open-weight Qwen4-35B-A3B as a local AI VPS on an Anbernic RG406V handheld (Unisoc T820, Android 13, 8 GB nominal RAM).
 
-The central idea is to treat a constrained device as a small, self-hosted AI node rather than as a thin client that must always call a cloud model. The device should be able to load a supported compact model, serve local inference, coordinate bounded agent tasks and expose a controlled API to other devices on the same trusted network.
+The project does not replace Qwen4 with a smaller student model. Its research objective is to compress, address, page and execute the full Qwen4 tensor inventory at the lowest practical storage cost while preserving the model's reasoning and task quality.
 
-The difficult part is not simply shrinking a model file. It is finding a useful balance between:
-- model quality and reasoning capability;
-- weight storage and peak RAM;
-- KV-cache and activation memory;
-- flash bandwidth and inference latency;
-- CPU utilization, battery consumption and thermal stability;
-- completeness of tensor and expert representation.
+The core engineering challenge is that Qwen4's sparse activation does not remove its total storage requirement. It has 35B main parameters, around 3B activated per token, around 20B PLE n-gram embedding parameters and around 2B MTP parameters. A normal Q4_K_M GGUF is documented at about 36 GB on disk and 21.9 GB resident, which is beyond the RG406V's RAM. PocketVPS therefore investigates direct execution from compressed blocks, on-demand expert/PLE reads and a bounded memory cache.
 
-PocketVPS therefore separates **structural coverage**, **numerical fidelity**, **task quality** and **device performance** into distinct validation gates.
+## 2. Why Qwen4-35B-A3B
 
-## 2. Problem
+The official Qwen release notice is dated 2026-12-04. The model's architecture is particularly relevant to edge execution:
 
-Most powerful AI systems are consumed through remote services. This creates practical constraints for users who want private, persistent and low-cost AI services:
-- network access and provider availability become dependencies;
-- recurring API costs can limit continuous agent workflows;
-- sensitive prompts and files may need to leave the device;
-- ordinary phones have limited RAM, storage bandwidth and thermal headroom;
-- running multiple agents naively can multiply memory use and cause the operating system to terminate processes.
+- 40 layers arranged as ten repeats of three Gated DeltaNet (GDN) layers followed by one Qwen Sparse Attention (QSA) layer.
+- 256 routed MoE experts, with top-8 routed experts and one shared expert selected per token.
+- PLE n-gram embedding table of about 20B parameters.
+- Four gated residual branches with rank-256 gates.
+- 248,320 padded token vocabulary.
+- Native 1,048,576-token context window.
+- One MTP layer.
 
-A phone cannot run every large model merely because its weights have been quantized. In particular, a sparse Mixture-of-Experts model may activate only a small number of experts for each token while still requiring the complete expert bank to be stored or paged from disk.
+The model specification is documented in [QWEN4_MODEL_SPEC.md](QWEN4_MODEL_SPEC.md).
 
-PocketVPS is designed to measure and manage these constraints rather than hide them.
+## 3. The RG406V constraint
 
-## 3. Proposed solution
+The RG406V has 8 GB nominal RAM. The recovered project sessions report roughly 4.78 GiB usable memory in an earlier run and 5.39 GB available in the latest progress snapshot; available memory is dynamic and must be measured at runtime.
 
-PocketVPS has five cooperating layers:
+A standard Q4_K_M model that requires about 21.9 GB resident cannot simply be loaded into the handheld. The project must:
+1. store compressed tensor blocks outside RAM;
+2. map every source tensor and logical element to a stable address;
+3. read only the blocks required by the current layer and selected experts;
+4. compute directly from compressed blocks or decode only a bounded working tile;
+5. page PLE n-gram blocks from local storage;
+6. maintain a bounded hot-block cache and strict Android memory reserve;
+7. preserve all 256 expert identities and all source tensor elements.
 
-1. **Model optimization:** teacher-to-student knowledge distillation, supported GGUF conversion, importance-matrix-guided quantization, mixed-precision planning and provenance tracking.
-2. **Low-memory inference:** llama.cpp as the initial reference runtime, with a future Rust LCQE execution path for independently addressable blocks and expert paging.
-3. **Local API:** a Rust gateway that forwards OpenAI-compatible requests to a local inference backend.
-4. **Agent supervisor:** bounded task graphs, sequential or carefully admitted concurrent agent stages, explicit tool permissions and cancellation.
-5. **Device operations:** memory, CPU, temperature, battery, service readiness and recovery monitoring.
+## 4. Compression research
 
-The default architecture is local-first. Cloud services are optional and must be explicitly enabled; private prompts must not be silently sent to a remote provider.
+### 4.1 Reference quantization evidence
 
-## 4. Research and engineering contribution
+The public Qwen4 GGUF reference provides a useful baseline:
+- BF16: about 111.1 GB file, about 70.1 GB resident.
+- Q8_0: about 59.4 GB file, about 37.6 GB resident.
+- Q6_K: about 51.0 GB file, about 29.2 GB resident.
+- Q4_K_M: about 36.0 GB file, about 21.9 GB resident.
 
-PocketVPS is not claiming to have invented AWQ, GPTQ, SmoothQuant or GGUF. It aims to integrate established compression research with an edge-device execution and operations layer, then evaluate whether that combination improves the quality/latency/memory trade-off on ordinary hardware.
+The reference Q4_K_M uses an importance matrix and keeps selected quality-sensitive tensors at higher precision. The documented recipe uses Q5_0 for the per-layer token embedding tensor and keeps hc_*, ssm_beta, ssm_alpha and ple_conv1d at BF16. The maintainer reports a 25–29% reduction in KL divergence for less than 1% storage overhead from retaining these sensitive tensors at BF16.
 
-### 4.1 Adaptive rate-distortion objective
+The reported KL divergence against BF16 is 0.0359 for Q8_0, 0.0479 for Q6_K and 0.1252 for Q4_K_M. Reported top-token agreement is 94.0%, 92.9% and 87.9%, respectively. These are reference quantization measurements, not PocketVPS results and not a complete reasoning benchmark.
 
-For tensor groups or layers \(l\), select bit-widths \(b_l\) to minimize measured, sensitivity-weighted distortion:
+### 4.2 PocketVPS LCQE path
 
-\[
-\min_{\{b_l\}}\sum_l \lambda_l N_lD_l(b_l)
-\]
+The project has used the internal names LCQPK12 and LCQEX18 for its current compressed storage profiles. Rust/LCQE work targets:
+- complete tensor/expert address maps;
+- blockwise compressed reads;
+- direct matrix operations without expanding the full model;
+- on-demand expert and PLE loading;
+- checkpoint/resume, integrity checks and independent Rust audits.
 
-subject to a weight-storage budget:
+The exact byte-level LCQPK12/LCQEX18 format has not yet been documented from the active encoder/decoder source. The repository explicitly records this gap rather than inventing a codec specification.
 
-\[
-\sum_l S_l(b_l)\le B_W.
-\]
+### 4.3 Early measured expert tests
 
-The total device constraint is broader:
+An isolated expert matrix with 2,097,152 parameters produced:
+- BF16: 4.194 MB;
+- 4-bit test: 1.115 MB, 73.41% reduction, 9.76–9.84% output matmul error;
+- 6-bit test: 1.640 MB, 60.90% reduction, 2.85–2.88% output matmul error.
 
-\[
-M_{\mathrm{weights}}+M_{\mathrm{KV}}+
-M_{\mathrm{activations}}+M_{\mathrm{runtime}}+
-M_{\mathrm{reserve}}\le M_{\mathrm{available}}.
-\]
+These results show the storage/error trade-off for that test matrix only. They do not establish whole-model intelligence preservation.
 
-This avoids optimizing the compressed file size while ignoring the memory required to generate tokens.
+A separate V20 partial forward report recorded a maximum tested layer error of 0.883% and 48.06% weight reduction in that tested scope. These two experiments use different scopes and must not be combined into one metric.
 
-### 4.2 Activation-aware error
+## 5. Qwen4-specific execution design
 
-For a linear layer \(Y=XW\), with quantization error \(\Delta W=\hat W-W\), expected output distortion can be estimated as:
+### 5.1 Tensor inventory and address map
 
-\[
-D_X=\frac{1}{n}\|X\Delta W\|_F^2
-=\operatorname{tr}(\Delta W^TC_X\Delta W),
-\quad C_X=\frac{X^TX}{n}.
-\]
+The working inventory contains 1,466 tensors and 56,823,261,843 logical elements. Every tensor needs a stable source ID, logical shape, element count, block offsets, encoding metadata and checksum. Coverage is measured independently from numerical reconstruction error.
 
-This is more task-relevant than treating every weight error as equally important. Calibration and held-out sets must remain separate.
+### 5.2 MoE routing and expert paging
 
-### 4.3 Second-order sensitivity
+Each token routes to eight of 256 routed experts plus one shared expert. The active expert set determines which compressed expert regions are brought into the bounded cache. Inactive experts remain indexed and stored; they are not removed.
 
-A local loss approximation is:
+A V20 partial integration reported 96/96 expert selections matched. A later 36-token prompt test reported 102 unique experts and 114 expert regions. These are limited test results, not proof that all expert regions have been validated.
 
-\[
-\Delta\mathcal L\approx
-g^T\Delta w+\frac12\Delta w^TH\Delta w.
-\]
+### 5.3 QSA and GDN
 
-Where compute is limited, an empirical Fisher approximation can be explored:
+The QSA path groups tokens in blocks of four and selects up to 512 blocks, about 2,048 tokens, plus the current partial block. The GDN path carries recurrent state across tokens. Short project tests reported zero observed difference between the custom QSA/GDN paths and their reference paths. Long-context and full-model parity remain unverified.
 
-\[
-F_i=\mathbb E_x\left[
-\left(\frac{\partial\log p_\theta(x)}{\partial w_i}\right)^2
-\right],
-\qquad
-D_F\approx\sum_iF_i(w_i-\hat w_i)^2.
-\]
+### 5.4 PLE
 
-This is a research path; the project will not label a diagonal heuristic as an exact Hessian calculation.
+The 20B PLE table is a central storage challenge. The 36-token project test resolved 576 PLE addresses and matched the reference lookup. Full-table address coverage, paging correctness and sustained flash performance remain open.
 
-### 4.4 Mixed-precision allocation
+### 5.5 Full generation
 
-A candidate precision upgrade can be ranked by measured distortion reduction per added byte:
+The current recovered state has reached 18/40 forward layers. The final normalization, LM head, full logits path, sampling, stop/EOS and complete text generation remain incomplete. The runtime requirement is no artificial generation cap (n_predict=-1, reasoning_budget=-1), subject to physical memory and context limits.
 
-\[
-\rho_l=
-\frac{\lambda_lN_l[D_l(b)-D_l(b+\Delta b)]}
-{S_l(b+\Delta b)-S_l(b)}.
-\]
+## 6. Progress snapshot
 
-High-sensitivity tensors receive more bits only when the measured quality improvement justifies their storage cost.
+Latest recovered project state (2026-12-05):
 
-### 4.5 Full logical coverage
-
-The full-coverage profile requires every source tensor and MoE expert to remain represented:
-
-\[
-C_{\mathrm{tensor}}=
-\frac{\#\text{represented source tensors}}
-{\#\text{source tensors}},
-\qquad
-C_{\mathrm{element}}=
-\frac{\#\text{represented logical elements}}
-{\#\text{source logical elements}}.
-\]
-
-Both must equal 1.0 for a structure-verified artifact. This is a metadata/structure check, not proof that decoded values are numerically exact. Numerical and task-quality tests remain separate.
-
-### 4.6 Low-memory block execution
-
-The proposed LCQE path stores independently addressable tensor blocks. For a partition of the input dimension:
-
-\[
-Y=XW\approx\sum_{k=1}^{K}
-X_{[:,I_k]}\hat W_{[I_k,:]}.
-\]
-
-A bounded hot-block cache loads the blocks required by the current layer or selected MoE experts. The full logical model remains indexed on disk; inactive experts are not deleted or renumbered.
-
-The cache constraint is:
-
-\[
-M_{\mathrm{hot}}\le M_{\mathrm{cache-budget}}.
-\]
-
-The future Rust implementation must be compared layer-by-layer against llama.cpp before it can replace the reference backend.
-
-## 5. Why the agent runtime matters
-
-Running several agents on one phone is not equivalent to launching several independent model processes. A single resident model can serve a sequence of role-based tasks:
-
-- Planner decomposes a goal.
-- Researcher gathers permitted information.
-- Executor requests a tool action.
-- Verifier checks the output and evidence.
-- Monitor tracks service and resource state.
-
-These are logical roles and task stages; they do not imply that separate models are already running concurrently.
-
-A workflow is represented as a directed acyclic graph \(G=(V,E)\). Each task has a bounded context, timeout, priority, estimated memory cost, explicit tool permissions and cancellation token.
-
-Task admission requires:
-
-\[
-M_{\mathrm{current}}+\hat M_j+M_{\mathrm{reserve}}
-\le M_{\mathrm{available}}.
-\]
-
-On low-memory phones, sequential role execution is the initial safe default. Parallelism is enabled only after sustained benchmarks demonstrate adequate memory and thermal headroom.
-
-## 6. Device target and practical constraints
-
-The initial reference target includes Android ARM64 devices, ordinary PCs and handheld Android devices. The repository documents an Anbernic RG406V reference profile using a Unisoc T820, Android 13 and 8 GB nominal RAM.
-
-These are hardware targets, not claims of completed deployment. Actual available RAM changes with Android services and workload. No root, bootloader unlock, firmware modification or unsupported CPU overclocking is required by the design.
-
-For \(N\) parameters at \(b\) bits, raw packed weight payload is approximately:
-
-\[
-S_{\mathrm{raw}}\approx\frac{Nb}{8}.
-\]
-
-For example, a 7B-parameter model at 4 bits is approximately 3.5 GB of raw weight payload before metadata. That does not mean it will fit in 3.5 GB of RAM: KV cache, activations, runtime allocations and an operating-system reserve must also be considered.
-
-For a decoder with \(L\) layers, context length \(T\), \(H_{KV}\) key/value heads, head dimension \(d_h\), batch \(B\), and \(s\) bytes per cache element:
-
-\[
-M_{KV}=2LTH_{KV}d_hBs.
-\]
-
-This is why context length and KV-cache precision are first-class device controls.
-
-## 7. Current repository evidence
-
-The following components are present in the public repository:
-
-| Component | Evidence | Current maturity |
-|---|---|---|
-| Mathematical design | docs/MATHEMATICAL_DESIGN.md | Research specification |
-| Advanced transforms | docs/ADVANCED_TRANSFORMS.md | Research specification |
-| Compression pipeline | docs/COMPRESSION_PIPELINE.md | Engineering specification |
-| GGUF quantization wrapper | tools/gguf_quantize.py | Implemented wrapper around llama.cpp tools; not yet validated on a real model in this project |
-| Memory and bit planner | tools/compression_planner.py | Implemented reference utility |
-| Tensor coverage audit | tools/coverage_audit.py | Implemented manifest-level audit |
-| Rust gateway | gateway/ | Prototype with health, readiness, model-list and non-streaming chat forwarding |
-| Agent orchestration | docs/AGENT_ORCHESTRATION.md | Architecture specification |
-| LCQE execution path | docs/LCQE_EXECUTION_ENGINE.md | Proposed; custom kernels not implemented |
-| RG406V profile | docs/RG406V_PROFILE.md | Reference target; no end-to-end device validation yet |
-| Unit tests | tests/ | Local test suite |
-
-The current local verification record is nine Python unit tests passing, the example tensor-coverage audit passing at 100% for its illustrative manifests, Python syntax checks passing, and Rust gateway cargo check passing on Windows. These are software-level checks only. The illustrative manifests are not extracted from a real model. A real GGUF conversion, model-load test, held-out quality evaluation and RG406V benchmark remain outstanding.
-
-## 8. Evaluation plan
-
-Every model/device result will record:
-
-**Model provenance**
-- exact model ID, revision, architecture and licence;
-- source and output SHA-256;
-- tokenizer and runtime versions;
-- quantization type, group size and calibration-data hash.
-
-**Structural correctness**
-- source tensor count;
-- represented tensor count;
-- logical element coverage;
-- expert IDs and router mapping;
-- block offsets and checksums.
-
-**Numerical and task quality**
-- per-layer reconstruction error;
-- activation-weighted output error;
-- held-out perplexity and relative change;
-- KL divergence between reference and compressed logits;
-- task scores for instruction following, coding, mathematics and multilingual use.
-
-**Device operation**
-- cold load time and time to first token;
-- sustained tokens/s at documented context lengths;
-- peak resident memory and KV-cache growth;
-- flash read bandwidth and page-in stalls;
-- temperature and throttling over a sustained run;
-- battery drain and service survival with screen off;
-- restart and recovery behavior.
-
-A model receives a device-validated label only for the exact model, quantization, context and hardware combination that passed the protocol.
-
-## 9. Development milestones
-
-### Milestone 1 — Reproducible model compression
-- validate the GGUF wrapper against a real supported model;
-- create real source and encoded manifests;
-- verify tensor and expert coverage;
-- compare multiple quantization levels using held-out quality metrics.
-
-### Milestone 2 — Local inference service
-- complete integration tests against llama.cpp;
-- add streaming, request cancellation and backpressure;
-- add robust service readiness and recovery.
-
-### Milestone 3 — Android runtime
-- build and test an ARM64 deployment;
-- implement a foreground service and persistent status;
-- add memory, battery and thermal-aware admission;
-- measure sustained behavior on the RG406V and at least one ordinary Android phone.
-
-### Milestone 4 — Agent orchestration
-- implement a bounded task queue and typed event bus;
-- implement planner/executor/verifier stages using one resident model;
-- add a deny-by-default tool registry and audit trail.
-
-### Milestone 5 — Experimental LCQE backend
-- implement block manifest, storage reader, dequantization and cache;
-- validate each supported layer against llama.cpp;
-- add expert paging only after dense-layer parity is demonstrated;
-- compare memory, speed, quality and energy against the reference backend.
-
-## 10. What we would value from xAI / Grok for Builders
-
-We would value:
-- technical feedback on the model-compression and agent-runtime architecture;
-- early access to Grok coding and agent capabilities where the program provides it;
-- guidance on reliable agent evaluation, tool orchestration and long-running task supervision;
-- opportunities to share reproducible edge-device benchmarks and implementation findings with the builder community.
-
-PocketVPS is designed to run open models locally. It does not assume that proprietary Grok weights can be downloaded, quantized or redistributed. Grok can assist the development workflow or be used as an explicitly configured remote service, but local model deployment remains independent and provider-agnostic.
-
-## 11. Safety, privacy and cost principles
-
-- Local-first operation and free/open tooling are preferred.
-- No mandatory paid server or API is part of the core architecture.
-- Model, tokenizer and dataset licences must be respected.
-- No model weights, credentials, private prompts or device identifiers are committed to Git.
-- Local APIs bind to loopback by default.
-- LAN or remote access requires authentication and network controls.
-- Agent tools are deny-by-default and bounded by explicit capabilities.
-- No automatic trading execution, arbitrary shell access, firmware modification or bootloader operations are part of the default runtime.
-
-## 12. Short application statement
-
-PocketVPS AI is an open-source project exploring how to turn phones and ordinary PCs into local-first AI agent servers. We are combining teacher-to-student knowledge distillation, sensitivity-aware model quantization, mixed-precision allocation, complete tensor/expert indexing, low-memory block execution, a Rust inference gateway and resource-aware multi-agent scheduling. Our goal is not merely to make model files smaller, but to preserve useful task quality while respecting RAM, storage bandwidth, battery and thermal limits. The repository already includes mathematical specifications, a GGUF quantization wrapper, an experimental TRL GKD training wrapper, reference KL/JSD losses, memory and bit-allocation utilities, a tensor-coverage audit, a Rust gateway prototype and a reproducible validation plan. We are now working toward a real teacher/student distillation run, held-out reasoning and coding evaluations, real-model conversion tests, Android deployment and sustained benchmarks on constrained ARM64 hardware. We would value Grok for Builders' technical feedback and agent-development capabilities as we turn this research prototype into a reproducible open-source edge-AI platform.
-
----
-
-## 13. Links for reviewers
-
-- Repository: https://github.com/hanlinh227-ship-it/pocketvps-ai
-- Mathematical design: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/MATHEMATICAL_DESIGN.md
-- Knowledge distillation research: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/KNOWLEDGE_DISTILLATION.md
-- Teacher data generator: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/generate_teacher_data.py
-- Sequence-level KD trainer: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/train_sequence_kd.py
-- TRL GKD training wrapper: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/research/distillation/train_gkd.py
-- Compression pipeline: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/COMPRESSION_PIPELINE.md
-- LCQE execution design: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/LCQE_EXECUTION_ENGINE.md
-- Agent orchestration: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/AGENT_ORCHESTRATION.md
-- Benchmark protocol: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/BENCHMARK_PROTOCOL.md
-- RG406V profile: https://github.com/hanlinh227-ship-it/pocketvps-ai/blob/main/docs/RG406V_PROFILE.md
-
-
----
-
-## Appendix A — Working research implementations and integration evidence
-
-This project is grounded in public, runnable implementations rather than relying only on conceptual proposals. The full evidence matrix, limitations and validation plan are maintained in [REAL_WORLD_RESEARCH.md](REAL_WORLD_RESEARCH.md).
-
-### Existing systems PocketVPS intends to integrate and evaluate
-
-| System | What its maintainers document | Planned role in PocketVPS |
-|---|---|---|
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | GGUF quantization, importance-matrix calibration, target bits-per-weight, KV-cache types, CPU/GPU placement and MoE cache controls | Reference inference runtime and baseline quantization pipeline |
-| [Microsoft BitNet](https://github.com/microsoft/BitNet) | BitNet b1.58 ternary model inference with supported x86/ARM CPU kernels, including ARM NEON | Separate low-bit model family to benchmark on ARM; not a generic quantizer for arbitrary models |
-| [ExecuTorch](https://github.com/pytorch/executorch) | LLM export to .pte, Android Java/Kotlin runner, quantization and KV-cache options | Candidate Android-native runtime |
-| [MLC LLM](https://github.com/mlc-ai/mlc-llm) | Model compilation and Android OpenCL paths for supported Adreno/Mali GPUs | Candidate Android GPU backend after target compatibility checks |
-| [MIT AWQ / TinyChat](https://github.com/mit-han-lab/llm-awq) | Activation-aware INT3/INT4 quantization and W4A16 edge-GPU inference, including Jetson Orin benchmarks | Research reference for low-bit GPU kernels; not a claim of identical phone performance |
-
-### Important engineering distinction
-
-BitNet b1.58 is a model family trained for ternary weights. Its approximately 1.585-bit representation is not a lossless post-training conversion that can be applied to any existing frontier model. Similarly, AWQ/TinyChat's Jetson GPU speedups cannot be assumed on an ARM handheld. Each runtime and model must pass a device-specific compatibility and quality test.
-
-### Concrete implementation path
-
-1. Establish a llama.cpp ARM64 CPU baseline on the target Android device.
-2. Compare Q8/Q6/Q5/Q4 GGUF candidates with and without an importance matrix.
-3. Compare FP16, Q8 and Q4 KV-cache settings at multiple context lengths.
-4. Test a supported BitNet b1.58 model and ARM kernel separately.
-5. Test ExecuTorch's Android runner for a documented model family.
-6. Test MLC only when the target GPU and OpenCL driver match its supported path.
-7. Benchmark quality, memory, latency, energy and sustained thermal behavior using the same held-out evaluation.
-8. Integrate the best validated runtime behind PocketVPS's local gateway and bounded agent supervisor.
-
-### Current evidence boundary
-
-PocketVPS already contains the reference planner, manifest-level tensor coverage audit, GGUF wrapper and Rust gateway prototype. The external projects above provide working components and published results; they are not PocketVPS implementations. A real-model conversion, end-to-end Android deployment and RG406V benchmark remain future validation milestones.
-
-
-
----
-
-## Appendix B — Knowledge distillation and compact reasoning models
-
-PocketVPS is extending compression research beyond reducing bits per parameter. Knowledge distillation trains a smaller student to reproduce selected behavior of a larger teacher, then quantization can be applied to the resulting student.
-
-### External evidence
-
-- Hugging Face TRL provides an experimental GKDTrainer with supervised/off-policy and student-generated on-policy training modes. Its GKDConfig exposes lmbda, beta, seq_kd, temperature and generation-length controls.
-- DeepSeek-R1 documents reasoning-data distillation into dense Qwen and Llama students and releases public distilled checkpoints at multiple sizes.
-- Earlier work including DistilBERT, TinyBERT, MiniLM and MiniLLM provides foundations for response, representation and distribution-level transfer.
-
-### PocketVPS implementation
-
-The repository now contains:
-- research/distillation/generate_teacher_data.py — local-first teacher response generation with provenance, resume support and explicit remote-endpoint opt-in;
-- research/distillation/train_sequence_kd.py — sequence-level SFT for teacher-generated text, including different tokenizer families;
-- research/distillation/train_gkd.py — an experimental wrapper around the upstream TRL GKD trainer;
-- research/distillation/losses.py — masked forward-KL, reverse-KL and generalized-JSD reference objectives;
-- tokenizer compatibility validation for direct logit-level distillation;
-- synthetic ChatML JSONL examples and unit tests;
-- docs/KNOWLEDGE_DISTILLATION.md — methods, equations, experimental design and release gates.
-
-### What remains unproven
-
-No PocketVPS-trained student checkpoint has been produced yet. A real training run, teacher-output curation, held-out reasoning/coding evaluation, post-distillation quantization and RG406V deployment are still milestones. Distillation training is expected to run on a capable training host; the RG406V is initially a student inference target, not the default training machine.
-
+| Metric | Result |
+|---|---:|
+| Tensor inventory | 1,466 |
+| Logical elements | 56,823,261,843 |
+| Coverage | 26.59% |
+| Forward layers | 18 / 40 |
+| Available RAM reported | 5.39 GB |
+| Full generation | Not complete |
+
+Progress history and scope notes are maintained in [PROJECT_STATE_2026-12-05.md](PROJECT_STATE_2026-12-05.md).
+
+## 7. Runtime and VPS operations
+
+The recovered working sessions report a rootless PRoot/Linux environment on Android, with the bootloader still locked. A local API bound to 127.0.0.1 with Bearer-token protection, runit/watchdog supervision and ADB connectivity were operating in the reported setup.
+
+The intended service lifecycle is:
+1. verify model manifest and compressed block checksums;
+2. probe available RAM, storage, CPU and thermal state;
+3. load tokenizer and model index;
+4. start the Rust/LCQE inference path;
+5. admit only tasks that fit the measured resource budget;
+6. page selected expert/PLE blocks on demand;
+7. expose the local API only after model readiness;
+8. checkpoint state and recover safely after a process restart.
+
+A gateway process being alive is not the same as a model being ready or generation working.
+
+## 8. Quality and completion gates
+
+PocketVPS will not claim “no intelligence loss” from compression ratio alone. The candidate must be compared against the Qwen4 BF16 reference on identical inputs.
+
+Required evidence:
+- 100% tensor and logical-element coverage;
+- all 256 expert IDs and PLE regions represented;
+- deterministic decode and block-integrity tests;
+- layer-output relative error and activation-weighted error;
+- logits KL divergence and top-1 agreement;
+- held-out reasoning, coding, Vietnamese and English task results;
+- end-to-end generation through all 40 layers;
+- sustained tokens/s, peak RAM, page-in latency, temperature and battery drain;
+- restart/recovery and local API tests.
+
+The target is the smallest representation that passes these quality and device gates. If a lower-bit candidate fails them, it is not accepted even if its storage ratio is attractive.
+
+## 9. What we want to discuss with xAI
+
+We would value technical feedback on:
+- low-bit direct execution for hybrid GDN/QSA + MoE models;
+- sensitivity-aware bit allocation across experts, PLE, hyper-connections and recurrent-state tensors;
+- memory-mapped paging and cache policies for constrained ARM64 devices;
+- how to evaluate reasoning parity when logits and output tokens diverge under quantization;
+- robust long-running local-agent service supervision and tool permissions.
+
+The project is not asking to redistribute proprietary xAI model weights. Qwen4-35B-A3B is the sole model being compressed and deployed in this work.
+
+## 10. Primary sources
+
+- Qwen4 official repository: https://github.com/QwenLM/Qwen4
+- Qwen4 model: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4 architecture / vLLM: https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b
+- Qwen4 GGUF reference and quantization measurements: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- llama.cpp Android build: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+- llama.cpp quantizer: https://github.com/ggml-org/llama.cpp/tree/master/tools/quantize
+- llama.cpp importance matrix: https://github.com/ggml-org/llama.cpp/tree/master/tools/imatrix
