@@ -91,6 +91,7 @@ The working sessions reported:
 - Full 50–100 question Vietnamese/English benchmark.
 - Quality parity against the BF16 reference across reasoning, coding and multilingual tasks.
 - Long-running 24/7 RG406V service validation under sustained thermal and memory load.
+- Qwen4 vision encoder, multimodal projector and image/video input path on RG406V.
 
 ## 7. Project acceptance definition
 
