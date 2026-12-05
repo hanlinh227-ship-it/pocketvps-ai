@@ -19,6 +19,19 @@ This roadmap separates code that exists from features that have passed end-to-en
 - [ ] Compare output quality against the original model on held-out evaluations.
 - [ ] Validate quantization wrapper on multiple model architectures and low-RAM hardware.
 
+
+## Phase 1.5 — Knowledge distillation
+- [x] Document response/sequence KD, token-level KD, GKD, reasoning distillation and quantization-aware KD.
+- [x] Add experimental Hugging Face TRL GKD training wrapper.
+- [x] Validate student/teacher tokenizer vocabulary before direct logit-level distillation.
+- [x] Add reference forward-KL, reverse-KL and generalized-JSD loss functions.
+- [x] Add synthetic ChatML JSONL examples and loss unit tests.
+- [ ] Generate and curate a licensed teacher-response dataset with answer verification.
+- [ ] Run a real teacher/student training experiment and save full provenance.
+- [ ] Compare base student, distilled student and public distilled baselines on held-out tasks.
+- [ ] Quantize the selected student and re-run quality/performance tests.
+- [ ] Deploy a PocketVPS-trained student to ARM64 and validate on RG406V.
+
 ## Phase 2 — Local inference gateway
 - [x] Rust HTTP gateway with health endpoint.
 - [x] OpenAI-compatible model listing and non-streaming chat-completions forwarding.
