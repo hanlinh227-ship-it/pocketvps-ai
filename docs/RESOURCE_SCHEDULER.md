@@ -1,117 +1,65 @@
-# Resource-Aware Local Agent Scheduler
+# RG406V Resource Scheduler — Qwen4-35B-A3B
 
-## Goals
+## Goal
 
-The scheduler keeps a local AI service responsive without exhausting memory, overheating a phone or allowing unbounded agent activity.
+Protect interactive Qwen4 inference while the device also performs compressed-block preparation, PLE indexing, expert audits and local VPS service work.
 
-## 1. Resource state
+## State vector
 
-At time \(t\), collect a state vector:
-
-\[
-r_t=(M_t^{free},M_t^{available},C_t,T_t,B_t,S_t),
-\]
-
-where memory, CPU load, temperature, battery and storage signals are device-specific. Treat missing sensors as unknown, not as a safe value.
-
-## 2. Task admission
-
-For task \(j\), estimate:
+At time t, collect:
 
 \[
-\hat M_j=M_{\mathrm{weights},j}+M_{\mathrm{KV},j}
-+M_{\mathrm{activation},j}+M_{\mathrm{runtime},j}.
+r_t=(M_{\mathrm{available}},M_{\mathrm{free}},CPU,T_{\mathrm{thermal}},B_{\mathrm{battery}},S_{\mathrm{free}},IO_{\mathrm{latency}}).
 \]
 
-Admit the task only if
+Unknown sensor values must be treated as unknown, not safe.
+
+## Memory admission
+
+For a generation request:
 
 \[
-\hat M_j+M_{\mathrm{reserve}}\le M_{\mathrm{available}}
+M_{\mathrm{need}}=
+M_{\mathrm{layer}}+M_{\mathrm{expert}}+
+M_{\mathrm{PLE}}+M_{\mathrm{QSA,KV}}+
+M_{\mathrm{GDN,state}}+M_{\mathrm{activation}}+
+M_{\mathrm{runtime}}+M_{\mathrm{reserve}}.
 \]
 
-and the device is not in a thermal or low-battery restriction state. Use a conservative reserve because allocator fragmentation and background Android services can change available memory.
+Admit only if M_need fits measured available memory. The reserve must include Android, networking, allocator fragmentation and transient buffers.
 
-## 3. Concurrency
+## Work classes
 
-For tasks \(j=1,\ldots,n\), enforce
+1. Interactive inference — highest priority.
+2. Blocks required by the next forward layer — high priority.
+3. Selected expert and PLE prefetch — medium priority, bounded.
+4. Background compression and full inventory audit — low priority, checkpointed.
 
-\[
-\sum_j \hat M_j\le M_{\mathrm{budget}},
-\qquad
-n_{\mathrm{active}}\le n_{\max}.
-\]
+The historical V22 lane split used compression workers 4–6, inference 0–1 and audit 2. Recalculate CPU placement from the actual device topology; do not assume those core numbers are universal.
 
-Start with one generation at a time on low-memory phones. Increase concurrency only after sustained benchmarks demonstrate headroom. Parallel agent reasoning can increase KV cache and activation memory even when all agents share one model.
+## Cache policy
 
-## 4. Priority and fairness
+- Pin blocks while a kernel uses them.
+- Evict only unreferenced blocks.
+- Keep all expert IDs and PLE addresses in the manifest.
+- Use LRU/frequency-aware hot cache under a strict byte budget.
+- Record cache hits, misses, page-in time and read bytes.
+- Do not prefetch more than the current measured memory budget permits.
 
-A task priority can combine user priority, deadline and waiting time:
+## Thermal and battery policy
 
-\[
-P_j=w_u U_j+w_d\frac{1}{D_j+\epsilon}+w_w W_j.
-\]
+Use Android/vendor thermal state as the authority. When temperature rises or throttling begins:
+- pause background compression;
+- reduce prefetch;
+- reduce audit concurrency;
+- preserve interactive request integrity;
+- checkpoint before pausing.
 
-Apply aging to prevent background tasks from starving. High-priority interactive requests may pre-empt background indexing or calibration, but must not interrupt an active model write or corrupt a conversion artifact.
+Do not overclock or bypass thermal controls.
 
-## 5. Thermal and battery control
+## Failure and recovery
 
-A simple throttling policy uses measured temperature \(T\), a device-specific soft limit \(T_s\), and a hard stop \(T_h\):
-
-\[
-f_T(T)=
-\begin{cases}
-1,&T<T_s\\
-\frac{T_h-T}{T_h-T_s},&T_s\le T<T_h\\
-0,&T\ge T_h.
-\end{cases}
-\]
-
-This is a policy model, not a hardware control command. The OS and vendor thermal framework remain authoritative. PocketVPS should reduce concurrency, threads or background work; it must not bypass thermal limits or overclock.
-
-For battery state \(b\), a low-battery policy can scale background-job admission:
-
-\[
-f_B(b)=\operatorname{clip}\left(
-\frac{b-b_{\min}}{b_{\mathrm{normal}}-b_{\min}},0,1
-\right).
-\]
-
-The combined background budget may be
-
-\[
-Q_{\mathrm{background}}=Q_0 f_T(T)f_B(b).
-\]
-
-## 6. Model and expert cache
-
-- Keep the active model metadata and tokenizer available.
-- Load weights lazily where the backend supports it.
-- Cache hot expert or layer blocks under a strict byte budget.
-- Use reference counts so an in-use block cannot be evicted.
-- Verify checksums on first load and after a failed read.
-- Track cache hit rate, page-in latency and storage bandwidth.
-
-## 7. Agent tool permissions
-
-Each tool has a capability declaration:
-- allowed input schema;
-- filesystem roots, if any;
-- allowed network destinations, if any;
-- timeout and output-size ceiling;
-- cancellation behavior;
-- audit event fields.
-
-Default policy is deny. A model response is not authorization. No autonomous trading, firmware modification, bootloader operation, unrestricted shell or arbitrary file deletion is enabled by this project.
-
-## 8. State machine
-
-- STARTING: inspect hardware and validate model metadata.
-- READY: backend healthy and resource budget available.
-- BUSY: accepted work is executing.
-- MEMORY_PRESSURE: stop new loads and unload idle models.
-- THERMAL_LIMIT: reduce or pause background work.
-- LOW_BATTERY: suspend nonessential tasks.
-- RECOVERING: restart services and reconcile task state.
-- STOPPED: graceful shutdown completed.
-
-Report gateway health separately from model readiness and agent readiness.
+- Out-of-memory: stop new block admissions, release unreferenced cache blocks, preserve current task checkpoint and report failure.
+- Storage read/hash error: quarantine the block and do not execute it.
+- Thermal pressure: pause background work and retain progress.
+- Process restart: restore manifest/checkpoint, verify hashes, rebuild cache and rerun readiness probe.
