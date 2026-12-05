@@ -6,8 +6,8 @@
 ## 1. Official Qwen4 architecture
 
 The Qwen Team announced Qwen4-35B-A3B availability on 2026-12-04. The official model card describes:
-- 35B main parameters with about 3B activated per token;
-- about 20B per-layer n-gram embedding parameters;
+- 35B main parameters with about 3.8B active parameters per token in the Hugging Face release blog (the model card rounds this to about 3B);
+- about 20.5B per-layer n-gram embedding parameters;
 - about 2B MTP parameters;
 - 40 layers, 10 repeats of three GDN layers and one QSA layer;
 - 256 routed experts, top-8 plus one shared expert;
