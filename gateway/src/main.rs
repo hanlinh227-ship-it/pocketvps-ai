@@ -7,7 +7,7 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{env, net::SocketAddr, time::Duration};
 
 #[derive(Clone)]
