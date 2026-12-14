@@ -6,7 +6,26 @@ PocketVPS AI is the project to make the full open-weight **Qwen4-35B-A3B** opera
 
 We are not replacing Qwen4 with a smaller model. We are researching how far its complete weight inventory can be compressed, indexed, paged and executed directly from compressed storage while preserving Qwen4's reasoning and task quality.
 
-> **Current status (2026-12-05):** 26.59% of the 56,823,261,843 logical source elements are reported covered; partial forward execution has reached 18/40 layers. The full 40-layer forward pass and end-to-end token generation are not yet complete. The Qwen4 vision encoder and image/video path are also not yet validated on RG406V. This is an active research prototype, not a finished VPS.
+## Research update · 15 December 2026 (Hanoi)
+
+Hàn Quang Linh · Independent developer, Vietnam · [AI Lounge profile](https://ai.lounge.ai/@hanlinh227-ship-it)
+
+**Question:** How much memory can we save on an 8 GB Android handheld before expert routing and Vietnamese or English answer quality degrade?
+
+| Evidence from the RG406V status report | Interpretation |
+| --- | --- |
+| Pack stage complete, 33 verified shards, 56,823,261,808 reported weight elements | The earlier inventory counted 35 more elements. Reconcile counting rules and tensor manifests before claiming complete coverage. |
+| Router-only run completed 40 stages, reported top-1 values 88.80% and 88.92%, top-8 values 92.21% and 92.49% | Routing diagnostics only. The evaluation inputs and definitions need to be published before independent comparison. |
+| Direct MCP returned device and Atom status. SSH service reported running. | Remote monitoring works. This check did not test an SSH session, inference endpoint or external GPU connection. |
+| Release flag false, timer on hold | Full forward execution, generation, vision, quality parity and sustained speed remain unverified. |
+
+Source: device telemetry read on 15 December, including router results dated 13 December. Historical milestones below are preserved separately. No private endpoints, credentials or model weights are included.
+
+### Compute request and evaluation plan
+
+Seeking sponsored GPU time or API credits with a hard spending cap. First milestone: reconcile manifests and record a reproducible reference run. Next, compare low-bit configurations on identical held-out Vietnamese and English prompts with fixed decoding settings. Report routing agreement, task accuracy, peak RAM, first-token latency and sustained tokens/s separately. Log unsupported operations and failed runs. Use hosted models only for permitted evaluation.
+
+A pilot budget of 200 A100 80 GB GPU-hours would allocate 40 hours to reference runs, 120 to compression sweeps and 40 to repeat evaluations. This is an estimate. Cloud compute would support experiments while the RG406V remains the deployment target.
 
 ## Project objective
 
@@ -37,11 +56,11 @@ The quality objective is **the lowest measured storage cost that passes Qwen4 re
 
 See [Qwen4 model specification](docs/QWEN4_MODEL_SPEC.md).
 
-## Actual RG406V progress
+## Historical RG406V progress · 5 December 2026
 
-The latest recovered session snapshot is recorded in [Project State — 2026-12-05](docs/PROJECT_STATE_2026-12-05.md).
+The earlier session snapshot is recorded in [Project State — 2026-12-05](docs/PROJECT_STATE_2026-12-05.md).
 
-| Metric | Latest reported result |
+| Metric | Historical result |
 |---|---:|
 | Source tensor inventory | 1,466 |
 | Logical source elements | 56,823,261,843 |
