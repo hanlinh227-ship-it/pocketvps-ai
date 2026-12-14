@@ -152,3 +152,7 @@ Read [V39 design](research/spiral_v39/DESIGN.md) and [policy](research/spiral_v3
 ## SpiralDrive V40 — progressive error ledger and post-coverage plan (2026-12-06)
 
 Read [V40 design](research/spiral_v40/DESIGN.md) and [policy](research/spiral_v40/policy.json). Progressive BF16 mantissa previews plus exact correction planes were evaluated on 163,840 verified source words in five projections using actual packed layer-0 activations from three fixed tokens and synthetic probes. Exact source reconstruction passed; total rates ~10.706–10.708 bpp did not beat V35 on the same tiles. Original router top-8 changed at all three positions for k=0 and k=2 mantissa previews; retain exact router. The read-only post-coverage plan distinguishes lossless transport of current lossy capsules from original-source equality, checks inventory and disk forecast, and disables migration pending complete audited reference, actual inclusive archive, native decoder and full original-model parity. Six tests passed. No 1 GB result or model-wide intelligence guarantee; active registry/coverage unchanged. No source weights committed.
+
+## Independent personal research project status (2026-12-15)
+
+See [Independent personal research project status](docs/PERSONAL_PROJECT_STATUS_2026-12-15.md). This is a dated documentation record; it does not change runtime authority or certify a release.
