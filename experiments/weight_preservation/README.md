@@ -101,3 +101,24 @@ Staged a separate native Rust candidate on RG406V. Original engine and runtime p
 - Candidate shared library compiled successfully, SHA-256 8c6a370d950e709a9c02c7b0b1381dd9b4ff8722a436b422d21c58ee59f1f9bf. Isolated CLI syntax validated, SHA-256 ada048cae4df41fbc61a0bcb685b8c8b4d3cc73861a60de46c3b2e4d504cf87f; runtime copy unchanged (8138044d47f437afe0b90209f359f25f66027b0394b6c2d27c59e143c0c0b159). Separate fixed comparison modes: cache 0 and 256 MiB, same candidate binary and same prompt/token limits. Original engine.so remains b07302187bea54f11c78747ba3dac553fcecdddbbf71093f38856973553da5a7.
 
 Device battery reported Not charging (99% then 98%, USB online, battery 24.0 C), pairwatch HOLD power; composite timer HOLD/service. Android thermal status 0 at a diagnostic observation. Only bounded build and small fixture work performed; no real model A/B inference launched, no new speed, no full logits comparison, no runtime promotion or scheduler change, no paid resources. Preserve original resource gates and checkpoint. Next: when actual power admission passes, repeat same prompt with fixed cache=0 and cache=256, capture first-token and decode intervals plus counter deltas and RAM/thermal; compare both output text and logged Top-8 to prior native reference, reject regressions. Then prioritize measured bottleneck (native fused kernels, bandwidth-aware cache, exact graph overhead reduction) before larger changes. Never claim 1 token/s until measured under comparable quality and resource constraints.
+
+## SPEED34 / SPEED35 — native cache A/B and eight-row NEON experiment, 15 December 2026 ICT
+
+On-device RG406V, pinned Qwen4 research checkpoint c93e56b88723044caa5fb44d752795e41f7a0cc8, same raw prompt `2+4=`, two output tokens, existing lock, power, RAM, thermal and timer-window gates preserved. No training, source weight changes, scheduler or production-engine changes. All three runs completed exit 0, returned `6，`, and exactly matched the prior comparator's two logged Top-8 arrays and text. One measured decode interval per run; sequential runs, OS-cache/clock conditions not randomized or controlled. Not a sustained speed or BF16 quality claim.
+
+| Candidate | Generation TTFT s | Decode s | Decode tok/s | Wall s | Peak RSS KiB | Decode logical loader bytes | Decode load calls | Decode summed load s | Decode summed kernel s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SPEED34 cache 0 | 31.968419 | 9.115050 | 0.109708671 | 48.306716 | 275084 | 2926310424 | 1621 | 4.826065 | 2.298471 |
+| SPEED34 cache 256 MiB | 31.905121 | 8.972820 | 0.111447678 | 52.098135 | 514804 | 2657874968 | 1169 | 3.215049 | 2.310813 |
+| SPEED35 dot8, cache 256 MiB | 31.403334 | 9.100485 | 0.109884252 | 51.369868 | 513932 | 2657874968 | 1169 | 3.294900 | 2.193954 |
+
+The 256 MiB cache reduced logical loader bytes by about 9.17% and calls by 27.88%; decode speed increased 1.585% vs matched cache 0, and 9.82% vs earlier RG32 run. Summed loader/kernel time can overlap across threads and is not wall time or physical NAND traffic. Max sampled battery 24.3 C, Android vendor thermal status 0; minimum sampled available RAM 4772196 KiB across three runs. All original active binary pins preserved.
+
+SPEED35 introduced an isolated two-group, eight-row NEON Q6 kernel maintaining each output's original FMA accumulation order and code rejection. Six synthetic matrix shapes (4x32, 12x2048, 512x2048, 1024x4096, 1024x8192, 2048x2048) passed bit-identical output and invalid-code rejection. Alternating ref/candidate microbenchmark speedup ratios 1.000, 1.065, 1.078, 1.108, 1.129, 1.305, respectively. Candidate C source SHA256 e4372747f74cdf548a6e3f1f4c35e8a16d3ae38c627e43ff29a3625e24424921; benchmark results SHA256 6f4ca961b8ac20c45d5a8953c032b2ceae0b154a4c02d3611b728e9482e0064b. Candidate Rust cdylib SHA256 68be4ddf0e943d2a95b75df2438aceb9fec4f5f709ae03f3c655d9827da8e44e, CLI 4fa8d1a0719c279f7693309bdee4499d64081467a1ffc2f644cab95df36d5aae. Despite lower summed kernel time and shorter generation TTFT in the single real run, SPEED35 decode rate was 1.4% below SPEED34 cache 256; retain SPEED34 as best observed research candidate, do not promote either.
+
+Device journals and SHA256:
+- 1797326209929292526-speed34-cache0.json — 09f2735bb7359038ccfb65b4bc9d89d01f4e67b75d2d2e931e5512f2a19d833a
+- 1797326209929292526-speed34-cache256.json — 6046fb48acbd9ae2df3e9bc17f9687ae892cefddf2ca4d7cf136f416cbb26346
+- 1797326483612970369-speed35-dot8-real.json — 9400bba3393bfa79b28928356afdf93ebb092581c01d25deb99a3d28dec74c7f
+
+Next: repeat paired tests with controlled conditions, profile the per-family graph and uncached partial-range expert/PLE reads, evaluate exact byte-preserving tile layout and native orchestration before changing precision. 1 tok/s requires about 8.97x from the best measured short result; not achieved. Keep guards, original weights and release=false. ZERO BILLING.
