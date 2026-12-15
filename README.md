@@ -66,6 +66,10 @@ I’m seeking a capped pilot of 200 A100 80 GB GPU-hours, with 40 for baselines,
 
 **Contributing:** Open an issue with the command, software versions, input hash, expected result and actual output. Include a minimal synthetic example for a fix. Keep model files, credentials and private device addresses out of reports. The MIT license covers project code. Third-party models retain their own terms.
 
+## Network-native AI research
+
+[Research plan and cross-chat work packages NET-01 through NET-07](docs/NETWORK_NATIVE_AI_RESEARCH.md). This complementary research track studies compressed distributed memory, network-aware paging and authorized compute pooling; it does not replace the current local Qwen4/RG406V target or its evidence gates. Start with CPU-only synthetic baselines and preserve ZERO BILLING.
+
 ## Research archive
 
 The sections below preserve earlier designs, targets and dated observations. Start with [the benchmark protocol](docs/BENCHMARK_PROTOCOL.md) for evaluation details.
