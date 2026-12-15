@@ -1,31 +1,66 @@
-# Qwen4-35B-A3B on RG406V — PocketVPS AI
+# PocketVPS AI
 
-**One target model. One target device. One engineering objective.**
+**Can an 8 GB Android handheld run a large language model locally while preserving answer quality in Vietnamese and English?**
 
-PocketVPS AI is the project to make the full open-weight **Qwen4-35B-A3B** operate as a local AI VPS on the **Anbernic RG406V (Unisoc T820, Android 13, 8 GB RAM)**.
+I’m Hàn Quang Linh, a self-taught developer in Hanoi. I use an Anbernic RG406V as a test device for [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). This independent project studies which weights can be compressed, how to read them within a small memory budget, and where the resulting errors affect answers.
 
-We are not replacing Qwen4 with a smaller model. We are researching how far its complete weight inventory can be compressed, indexed, paged and executed directly from compressed storage while preserving Qwen4's reasoning and task quality.
+[Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE) · [Contact](https://ai.lounge.ai/@hanlinh227-ship-it)
 
-## Research update · 15 December 2026 (Hanoi)
+## What works today
 
-Hàn Quang Linh · Independent developer, Vietnam · [AI Lounge profile](https://ai.lounge.ai/@hanlinh227-ship-it)
+| Scope | Evidence | Open question |
+|---|---|---|
+| Public Python codec | Five offline tests pass on synthetic data, including a BF16 projection and damaged inputs. | How do representative model tensors behave? |
+| Device packaging | The device recorded 33 verified shards and 56,823,261,808 weight elements. | Why does the earlier count exceed this by 35? |
+| Expert routing | The router-only check completed 40 stages. | How often does a routing change affect the final answer? |
+| Full inference | Release remains on hold. | End-to-end text generation, quality, memory use and sustained speed are unverified. |
 
-**Question:** How much memory can we save on an 8 GB Android handheld before expert routing and Vietnamese or English answer quality degrade?
+The public repository contains experimental code and engineering records. The active Android runtime and model weights are outside this release. A 1 GB archive remains a research target.
 
-| Evidence from the RG406V status report | Interpretation |
-| --- | --- |
-| Pack stage complete, 33 verified shards, 56,823,261,808 reported weight elements | The earlier inventory counted 35 more elements. Reconcile counting rules and tensor manifests before claiming complete coverage. |
-| Router-only run completed 40 stages, reported top-1 values 88.80% and 88.92%, top-8 values 92.21% and 92.49% | Routing diagnostics only. The evaluation inputs and definitions need to be published before independent comparison. |
-| Direct MCP returned device and Atom status. SSH service reported running. | Remote monitoring works. This check did not test an SSH session, inference endpoint or external GPU connection. |
-| Release flag false, timer on hold | Full forward execution, generation, vision, quality parity and sustained speed remain unverified. |
+## Reproduce the codec experiment
 
-Source: device telemetry read on 15 December, including router results dated 13 December. Historical milestones below are preserved separately. No private endpoints, credentials or model weights are included.
+From the repository root, with Python 3.10+ and NumPy installed, run:
 
-### Compute request and evaluation plan
+```sh
+python checks/test_public_codec.py -v
+python checks/test_public_codec.py --report
+```
 
-Seeking sponsored GPU time or API credits with a hard spending cap. First milestone: reconcile manifests and record a reproducible reference run. Next, compare low-bit configurations on identical held-out Vietnamese and English prompts with fixed decoding settings. Report routing agreement, task accuracy, peak RAM, first-token latency and sustained tokens/s separately. Log unsupported operations and failed runs. Use hosted models only for permitted evaluation.
+The [test runner](checks/test_public_codec.py) calls the [V34 reference implementation](research/spiral_v34/convective_codec_v34.py) locally. It needs no API key, GPU, model download or device. The report includes input hashes. Each row uses 4,096 synthetic 16-bit words. Stored bytes include the tile header and a 16-byte index entry.
 
-A pilot budget of 200 A100 80 GB GPU-hours would allocate 40 hours to reference runs, 120 to compression sweeps and 40 to repeat evaluations. This is an estimate. Cloud compute would support experiments while the RG406V remains the deployment target.
+| Input | Raw bytes | Stored bytes | Bits per word | Selected encoding |
+|---|---:|---:|---:|---|
+| Zeros | 8,192 | 127 | 0.248 | zlib |
+| Ascending integers | 8,192 | 221 | 0.432 | Bit planes |
+| Deterministic noise | 8,192 | 8,260 | 16.133 | Raw |
+
+Measured on 15 December 2026 with Python 3.12.16, NumPy 2.3.5 and zlib 1.4. Compressed sizes can vary by library version. Noise expanded by 68 bytes because storing the original data was the cheapest option and metadata still costs space. These controls explain why a result on repetitive data cannot predict model size.
+
+## Device evidence
+
+Source: RG406V telemetry read on 15 December 2026 at 00:28 UTC through the direct MCP connection. The router record is dated 13 December. The following values are device reports, awaiting independent replication.
+
+| Router diagnostic | First reported value | Second reported value |
+|---|---:|---:|
+| Top-1 | 88.80% | 88.92% |
+| Top-8 | 92.21% | 92.49% |
+| Relative L2 | 0.05519 | 0.05330 |
+
+The two entries lack documented input labels. Neither measures answer accuracy. An earlier check found SSH running. The connection demonstrates remote monitoring only.
+
+## Next experiment and support sought
+
+1. Reconcile the 56,823,261,843-element [historical inventory](docs/PROJECT_STATE_2026-12-05.md) against the pack manifest. Publish missing or duplicated tensor names and counting rules.
+2. Freeze the checkpoint, tokenizer and decoding settings. Run 100 matched English and Vietnamese prompt pairs on reference hardware, varying router precision first.
+3. Compare expert-set overlap with task accuracy. For successful device runs, record peak RAM, time to first token and sustained decoding rate. Publish the first failing operation when execution stops.
+
+I’m seeking a capped pilot of 200 A100 80 GB GPU-hours, with 40 for baselines, 120 for precision sweeps and 40 for replication. This estimate covers the first phase. Expansion depends on reproducible results. Independent reviewers can help by reproducing the checks or proposing paired prompts with unambiguous answers.
+
+**Contributing:** Open an issue with the command, software versions, input hash, expected result and actual output. Include a minimal synthetic example for a fix. Keep model files, credentials and private device addresses out of reports. The MIT license covers project code. Third-party models retain their own terms.
+
+## Research archive
+
+The sections below preserve earlier designs, targets and dated observations. Start with [the benchmark protocol](docs/BENCHMARK_PROTOCOL.md) for evaluation details.
 
 ## Project objective
 
