@@ -122,3 +122,26 @@ Device journals and SHA256:
 - 1797326483612970369-speed35-dot8-real.json — 9400bba3393bfa79b28928356afdf93ebb092581c01d25deb99a3d28dec74c7f
 
 Next: repeat paired tests with controlled conditions, profile the per-family graph and uncached partial-range expert/PLE reads, evaluate exact byte-preserving tile layout and native orchestration before changing precision. 1 tok/s requires about 8.97x from the best measured short result; not achieved. Keep guards, original weights and release=false. ZERO BILLING.
+
+## SPEED36 — bounded read-only mmap experiment, 15 December 2026 ICT
+
+The pinned SPEED34 Rust source was copied to a separate research candidate. For uncached Q6 ranges of at least 64 KiB, the new path maps only the required page-aligned region with read-only MAP_PRIVATE, verifies file size/range, preserves the original decode kernel and exclusive runtime locks, and unmaps after use. Mapping failure falls back to the existing buffered reader. No new weights, quantization, production binary changes, trading or scheduler changes. Original model checkpoint and runtime guards retained. Separate counters report buffered bytes/calls/time and mapped bytes/calls/setup time; mapping setup time does NOT include all page-fault time. Neither logical read bytes nor mapped bytes establish physical NAND traffic.
+
+Source SHA256 8aeea0401eafe401ba36ff8e243c8b85649fa26e1eddb7e4a0a93225dea192d8; fixture source 09de55a0885effaa2aea6d9db237e5cead35118065e4a351ab8d6334547128d6. ARM64 Rust fixture 1/1 PASS: three exact mapped/buffered ranges (including unaligned offsets and a partial group), small-read fallback, invalid-range and truncated-file rejection. Shared library SHA256 0ee56ac5e3586764a93d1c69d4f9f61f84328c0253a45e7e22f96ba95e340dbf; CLI 7f98dcf98273539270d00ab0beba81e0f047e1d2b61c1f4b433e266b81e58471. Original runtime source and engine pins unchanged.
+
+Initial run was terminated by the outer resource monitor (exit -15, 5.168 s, no generated tokens). The monitor had not included the exact existing pinned trial.py full-USB predicate: USB online, capacity 100%, Not charging. A corrected research-only wrapper mirrors that predicate without modifying the underlying runtime guard, retains RAM >4194304 KiB, battery temperature and Android thermal-status checks, deadlines and scheduler window. Both completed runs observed Charging/Not charging while at the allowed full-USB condition. The mmap1 run was deferred until the next safe scheduler window, not forced.
+
+| Mode (same SPEED36 binary, cache 256 MiB, raw prompt 2+4=, 2 output tokens) | Generation TTFT s | Decode s | Decode tok/s | Wall s | Peak RSS KiB | Buffered bytes (decode) | Buffered calls | Mapped bytes | Mapping calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| mmap off | 31.917256 | 9.317595 | 0.107323832 | 46.563434 | 514792 | 2657874968 | 1169 | 0 | 0 |
+| mmap on | 31.964805 | 8.755602 | 0.114212595 | 47.697125 | 516060 | 1299051544 | 462 | 1358823424 | 707 |
+
+Both completed exit 0, text 6， and both logged Top-8 arrays exactly matched SPEED34. mmap-enabled decode rate was +6.4187% vs same-binary control and +2.4809% vs prior best SPEED34. Generation TTFT did not improve. Decode buffered bytes dropped ~51.1%, but mapped bytes replace them exactly, so total logical source bytes are unchanged. No mapping fallback on completed prompt. Min sampled RAM 4868392 KiB, max sampled battery 23.7 C and thermal status 0 across completed runs. Runs are single short decode intervals at different times; OS cache, clock and power conditions not randomized. No full BF16 reference or sustained quality/speed claim.
+
+Device journals SHA256:
+- Initial aborted 1797334888064371319-speed36-mmap0.json: 7633cc15e1395d52f77dcf1ccca452479b65fed0ca4685555d63fb7b1753e65d.
+- Completed control 1797334960369538344-speed36-recheck-mmap0.json: 95e912bf286a62e855d30431c2a69bde45006c5170d3a9c4358e5c035f352550.
+- Completed mmap 1797335132224648606-speed36-mmap1-real.json: 6851b1fad13fe130cb0b1de9132cea837b80696e11743f3e0abb542533a08039.
+- Reusable one-shot research runner SHA256 af6f9fc5ea222a592ae5404b7c1b5d343fb2de4eb23e3442e592b9602e380cc6.
+
+SPEED36 mmap is the best observed short-decode research candidate, not a promoted runtime. 1 tok/s still requires ~8.76x from the new result. Next: repeat paired prompts and collect actual per-family graph and partial-range measurements; test exact native orchestration and row-parallel kernels under fixed resource budgets. Preserve source pack, release=false and ZERO BILLING.
