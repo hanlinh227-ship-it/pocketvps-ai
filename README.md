@@ -8,6 +8,10 @@ This independent research project uses an Anbernic RG406V as a test device for [
 
 [Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE)
 
+## Project website and contact
+
+Official domain: `pocketvps.bbroot.com` (GitHub Pages; public HTTP site deployed, HTTPS certificate provisioning is being repaired as of 15 December 2026). The HTTPS link will be enabled here after certificate validation. [Website source and documentation](https://github.com/hanlinh227-ship-it/pocketvps-ai/tree/website-public-20261215/docs). Research contact: `contact@pocketvps.bbroot.com`; technical contributions: [GitHub issues](https://github.com/hanlinh227-ship-it/pocketvps-ai/issues).
+
 ## Research progress and sponsorship
 
 **Updated 15 December 2026:** [Research evidence register, exact experiment revisions, open blockers and sponsorship pilot](docs/RESEARCH_PROGRESS_AND_SUPPORT.md). This is the current entry point for independent reviewers and research sponsors. It includes NET-01–04, NET-06 and EDGE20–21; the experimental PRs remain under review, and full Qwen4 inference on the target device is not verified. Sponsored compute is requested, not approved.
