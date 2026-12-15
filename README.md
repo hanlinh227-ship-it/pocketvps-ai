@@ -2,9 +2,9 @@
 
 **Can an 8 GB Android handheld run a large language model locally while preserving answer quality in Vietnamese and English?**
 
-I’m Hàn Quang Linh, a self-taught developer in Hanoi. I use an Anbernic RG406V as a test device for [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). This independent project studies which weights can be compressed, how to read them within a small memory budget, and where the resulting errors affect answers.
+This independent research project uses an Anbernic RG406V as a test device for [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). It studies which weights can be compressed, how to read them within a small memory budget, and where the resulting errors affect answers.
 
-[Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE) · [Contact](https://ai.lounge.ai/@hanlinh227-ship-it)
+[Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE)
 
 ## What works today
 
