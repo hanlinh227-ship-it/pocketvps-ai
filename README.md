@@ -4,6 +4,8 @@
 
 This independent research project uses an Anbernic RG406V as a test device for [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). It studies which weights can be compressed, how to read them within a small memory budget, and where the resulting errors affect answers.
 
+[Try the interactive routing lab](https://huggingface.co/spaces/hanlinh/pocketvps-ai) · [Methods and raw results / Hướng dẫn tiếng Việt](experiments/routing/README.md)
+
 [Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE)
 
 ## What works today
@@ -16,6 +18,12 @@ This independent research project uses an Anbernic RG406V as a test device for [
 | Full inference | Release remains on hold. | End-to-end text generation, quality, memory use and sustained speed are unverified. |
 
 The public repository contains experimental code and engineering records. The active Android runtime and model weights are outside this release. A 1 GB archive remains a research target.
+
+## How often does compression change the selected experts?
+
+In a synthetic CPU control, 14,597 of 20,480 inputs kept the same pair of experts at 4 bits (71.27%). At 8 bits, 20,100 kept the same pair (98.14%). This measures routing stability on random matrices. Answer quality on the handheld remains open.
+
+[Reproduce the experiment](experiments/routing/README.md) · [Download all 35 measurements](experiments/routing/results.csv)
 
 ## Reproduce the codec experiment
 
