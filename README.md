@@ -8,6 +8,16 @@ This independent research project uses an Anbernic RG406V as a test device for [
 
 [Run the checks](#reproduce-the-codec-experiment) · [Device evidence](#device-evidence) · [Research archive](#research-archive) · [MIT license](LICENSE)
 
+## Reviewer guide · Hồ sơ thẩm định
+
+**Documentation update — 23 December 2026:** [Research dossier / Hồ sơ nghiên cứu](docs/RESEARCH_DOSSIER.md) brings together the research question, source-to-claim evidence map, reproduction commands, proposed execution diagram, open limitations and intended use of Claude.
+
+![Synthetic routing control: historical CSV, not answer accuracy](docs/figures/routing-control-20261223.svg)
+
+The figure recalculates the 35 recorded CSV rows from 15 December; it is not a new model or device benchmark. At every precision there are 20,480 synthetic inputs. See the [method and raw measurements](experiments/routing/README.md).
+
+For reviewers: start with the [dossier](docs/RESEARCH_DOSSIER.md), follow the [immutable experiment links](docs/RESEARCH_PROGRESS_AND_SUPPORT.md), then reproduce the public controls. Full Qwen4 generation, whole-model quality parity and a 1 GB archive remain unverified. The Claude for Open Source application has been submitted; approval and sponsorship have not been established.
+
 ## Project website and contact
 
 Official domain: `pocketvps.bbroot.com` (GitHub Pages; public HTTP site deployed, HTTPS certificate provisioning is being repaired as of 15 December 2026). The HTTPS link will be enabled here after certificate validation. [Website source and documentation](https://github.com/hanlinh227-ship-it/pocketvps-ai/tree/website-public-20261215/docs). Research contact: `contact@pocketvps.bbroot.com`; technical contributions: [GitHub issues](https://github.com/hanlinh227-ship-it/pocketvps-ai/issues).
