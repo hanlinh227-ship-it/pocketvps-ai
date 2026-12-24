@@ -1,0 +1,18 @@
+# NET-01: Synthetic network paging baseline
+Run: NET01-SYNTH-SEED42-V1, 2026-12-15. **Status: first CPU experiment reproduced; review pending.**
+Run `python experiments/network/simulator.py --output /tmp/net01` with Python 3 (stdlib only). Tested Python 3.13.5, zlib 1.3.1. Source SHA-256 effd1a88987cc6c27ede2203ab07bdd56acb3c297d39684ba8c9e653f44d5420; Git blob 5e65ec0befc7ac24b96b5a22aa88f74b1cba34ab matches tested file. Trace SHA-256 ecc6a82b01a427f99387b4daf32174731e42803628c2de76b5c3a1907df6a121. See [simulator](simulator.py), [codec observations](codec_measurements.csv), [144 derived simulations](network_simulation.csv). CSV numeric values transcribed from local measurement or reconstructed from observed byte/miss totals and the documented formula; line endings/float serialization may differ from local originals.
+## Method
+Seed 42; three 32,768-element synthetic int16 profiles (64 KiB each); raw, zlib level 6, scaled packed signed INT4. Includes INT4 8-byte scale, zlib format overhead. A virtual 8 MiB block extrapolates 128 independent encoded subblocks of one profile. 96 virtual blocks, 256 token steps, four distinct block reads per step, hot-biased seed-43 trace, 1,024 reads. Decoded LRU capacity 0/128/512 MiB; 64 modeled request-header bytes per miss; 10/50/100/1000 Mbps; RTT 1/10/50/100 ms. No parallelism/overlap; time = wire_bytes*8/(Mbps*1e6)+misses*RTT_ms/1000. No physical network/model run. Decode CPU timings are mean of five repetitions, in ms per 64 KiB sample, not included in modeled speed. RTT/header are assumptions, not wire capture. All assertions passed: lossless roundtrip, INT4 scalar error bound, 144 scenarios, hit/miss accounting, no-cache misses, monotonic traffic by cache size. No model assets, remote jobs or paid service used.
+## Results
+At 100 Mbps, RTT 10 ms, 512 MiB decoded cache:
+| Codec | Hits/1024 | MB/token | Network-only modeled tok/s |
+|---|---:|---:|---:|
+| raw (no cache) | 0 | 33.555 | 0.367 |
+| raw | 888 | 4.456 | 2.764 |
+| zlib | 888 | 2.808 | 4.349 |
+| int4 | 888 | 1.115 | 10.583 |
+At 1000 Mbps, RTT 10 ms, same INT4 cache: 70.274 modeled tok/s, NOT achieved inference speed.
+Decoded-cache hit rate 86.72% at 512 MiB. Compared with raw/no cache, INT4+cache reduces modeled wire volume ~96.68%; cannot attribute combined savings to codec alone. At equal 512 MiB cache, INT4 reduces modeled wire bytes ~74.99%. Zlib compresses the repeated sample to 418 B but expands the uniform sample to 65,562 B vs 65,536 raw. INT4 is 16,392 B per sample including scale, with relative L2 error 7.15%, 19.65%, 7.11% across repeated, normal, uniform samples respectively. Lossy INT4 is not accepted as a model-quality result.
+## Limitations / next tasks
+Only synthetic integers and trace; no Qwen4 weights, activation/state correctness, actual network latency or packet loss, energy/total-node-hour measurement, real model token throughput or device runtime. Python decoder timing is not a packed ARM kernel benchmark. Serial model is neither an observed speed nor an upper bound for an overlapped pipeline. No full-model release gate changes.
+NET-01 stays pending review/independent replication and a real LAN microbenchmark with safe approved nodes. NET-02: immutable block manifests with revision/hash verification and corruption/missing/duplicate tests; NET-03: compare cache/prefetch with representative verified traces, packet/latency measurement and bounded resources. Evaluate adaptive lossless fallback for high entropy before lossy quality trials. Preserve ZERO BILLING, the current Qwen4 target and older private Core release lineage.
